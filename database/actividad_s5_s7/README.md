@@ -10,7 +10,7 @@ Proyecto académico de Administración de Bases de Datos — 5A. UniBite conecta
 
 ## Orden de ejecución
 
-Ejecutar cada archivo completo en el orden indicado, en una instalación nueva. Los archivos 01 y 02 son de instalación inicial; no repetirlos sobre una base ya poblada.
+En una instalación nueva, ejecutar los archivos 01 al 07 completos y en el orden indicado. Los archivos 01 y 02 son de instalación inicial; no repetirlos sobre una base ya poblada. El archivo 08 se ejecuta completo para la evaluación automatizada y el archivo 09 se ejecuta por casos individuales.
 
 | Archivo | Contenido |
 | --- | --- |
@@ -21,24 +21,41 @@ Ejecutar cada archivo completo en el orden indicado, en una instalación nueva. 
 | `05_cursores.sql` | 10 rutinas PL/pgSQL con cursores explícitos. |
 | `06_triggers.sql` | 10 disparadores y sus funciones auxiliares. |
 | `07_procedimientos.sql` | 10 procedimientos almacenados. |
-| `08_pruebas.sql` | 50 casos de prueba funcionales. |
+| `08_pruebas.sql` | Suite automatizada de 50 casos de prueba funcionales. |
+| `09_evidencias_individuales.sql` | 50 bloques complementarios de comprobación individual y obtención de evidencias. |
 
 En Supabase, utilizar **SQL Editor > New query > Run**. Para las pruebas se requieren los datos originales del archivo 02. Las pruebas revierten sus cambios comerciales; las secuencias de identidad pueden avanzar.
 
+## Evidencias individuales
+
+El archivo `09_evidencias_individuales.sql` complementa la suite automatizada sin sustituir ni modificar el archivo 08. Conserva la numeración original de los casos y sigue el orden de presentación del informe académico.
+
+| Categoría | Casos de prueba |
+| --- | --- |
+| Funciones | CP-01 al CP-10 |
+| Disparadores | CP-31 al CP-40 |
+| Cursores | CP-21 al CP-30 |
+| Vistas | CP-11 al CP-20 |
+| Procedimientos almacenados | CP-41 al CP-50 |
+
+Para reproducir una evidencia, copiar un bloque completo del caso correspondiente y ejecutarlo en un solo Run. No ejecutar el archivo 09 completo de una sola vez para obtener las capturas. Las consultas muestran valores y registros concretos; las pruebas de escritura utilizan subtransacciones para revertir los cambios y, cuando corresponde, muestran los estados anterior, posterior y restaurado. Las fechas se ajustan temporalmente en los casos que lo requieren. Las tablas de evidencia son temporales y pertenecen a la sesión. Ante un error inesperado en un bloque con `BEGIN`, ejecutar `ROLLBACK` si la sesión lo requiere.
+
+Los 50 casos individuales se comprobaron en Supabase. El archivo 09 reúne una versión consolidada de los bloques utilizados; esta versión no se ha vuelto a ejecutar íntegramente ni se ha validado nuevamente caso por caso.
+
 ## Resultados de la actividad
 
-Según las evidencias de ejecución en Supabase del 12 de diciembre de 2026:
+Según las evidencias de ejecución en Supabase:
 
-| Elemento | Creados | Pruebas exitosas |
-| --- | ---: | ---: |
-| Funciones | 10 | 10 |
-| Vistas | 10 | 10 |
-| Cursores | 10 | 10 |
-| Triggers | 10 | 10 |
-| Procedimientos almacenados | 10 | 10 |
-| **Total** | **50** | **50** |
+| Elemento | Creados | Pruebas exitosas en la suite | Casos individuales comprobados |
+| --- | ---: | ---: | ---: |
+| Funciones | 10 | 10 | 10 |
+| Vistas | 10 | 10 | 10 |
+| Cursores | 10 | 10 | 10 |
+| Disparadores | 10 | 10 | 10 |
+| Procedimientos almacenados | 10 | 10 | 10 |
+| **Total** | **50** | **50** | **50** |
 
-Resultado de la suite: `total_ok = 50`, `total_error = 0`. La creación de la estructura devolvió 34 tablas; la carga inicial devolvió 6 usuarios, 3 negocios, 4 productos, 5 publicaciones, 10 pedidos y 2 contrapropuestas.
+Resultado de la suite: `total_ok = 50`, `total_error = 0`. La creación de la estructura devolvió 34 tablas; la carga inicial devolvió 6 usuarios, 3 negocios, 4 productos, 5 publicaciones, 10 pedidos y 2 contrapropuestas. Las 50 evidencias individuales y sus interpretaciones se documentan en el informe académico del Grupo 5.
 
 ## Alcance y seguridad
 
