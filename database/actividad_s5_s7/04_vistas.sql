@@ -1,0 +1,142 @@
+-- UniBite | ABD 5A | 04: diez vistas académicas
+-- Ejecutar después de 01, 02 y 03. No modifica los datos.
+-- Vistas administrativas/de backend; no se exponen a clientes públicos.
+BEGIN;
+SET LOCAL search_path = pg_catalog, unibite;
+
+-- 01. Negocios aprobados con propietario activo.
+CREATE OR REPLACE VIEW unibite.vw_emprendimientos_activos AS
+SELECT n.id_negocio, n.nombre_negocio, n.descripcion_negocio, n.logo_negocio,
+       n.telefono_negocio, n.id_usuario, n.fecha_creacion_negocio
+FROM negocios n JOIN estados_negocio e USING (id_estado_negocio)
+JOIN usuarios u ON u.id_usuario = n.id_usuario
+WHERE e.nombre_estado_negocio = 'Aprobado' AND e.estado_estado_negocio
+  AND u.estado_usuario;
+
+-- 02. Catálogo activo, clasificado por categoría.
+CREATE OR REPLACE VIEW unibite.vw_productos_por_categoria AS
+SELECT p.id_producto, p.nombre_producto, p.descripcion_producto,
+       p.precio_producto, c.id_categoria, c.nombre_categoria,
+       n.id_negocio, n.nombre_negocio
+FROM productos p JOIN categorias c USING (id_categoria)
+JOIN vw_emprendimientos_activos n USING (id_negocio)
+WHERE p.estado_producto AND c.estado_categoria;
+
+-- 03. Publicaciones que admiten nuevas solicitudes.
+-- No mostrar al comprador el stock cuando el vendedor lo haya ocultado.
+CREATE OR REPLACE VIEW unibite.vw_publicaciones_disponibles AS
+SELECT p.id_publicacion, p.titulo_publicacion, p.id_producto,
+       pr.nombre_producto, pr.id_negocio, pr.nombre_negocio,
+       l.nombre_lugar_entrega, p.indicaciones_entrega_publicacion,
+       t.nombre_tipo_disponibilidad, p.fecha_limite_solicitud_publicacion,
+       p.fecha_entrega_publicacion, p.fecha_limite_retiro_publicacion,
+       CASE WHEN p.mostrar_disponibilidad_publicacion THEN s.disponibles END AS cantidad_disponible,
+       precios.precio_desde
+FROM publicaciones p JOIN vw_productos_por_categoria pr USING (id_producto)
+JOIN lugares_entrega l USING (id_lugar_entrega)
+JOIN tipos_disponibilidad t USING (id_tipo_disponibilidad)
+CROSS JOIN LATERAL (SELECT fn_calcular_stock_disponible(p.id_publicacion) AS disponibles) s
+CROSS JOIN LATERAL (SELECT min(d.precio_detalle_publicacion) AS precio_desde
+    FROM detalle_publicacion d WHERE d.id_publicacion = p.id_publicacion
+    AND d.estado_detalle_publicacion) precios
+WHERE fn_validar_horario_pedido(p.id_publicacion)
+  AND (t.permite_exceder_tipo_disponibilidad OR s.disponibles > 0);
+
+-- 04. Solicitudes de pedido pendientes (una fila por pedido).
+CREATE OR REPLACE VIEW unibite.vw_pedidos_pendientes AS
+SELECT p.id_pedido, p.id_usuario AS id_comprador, pu.id_publicacion,
+       pu.titulo_publicacion, pr.id_negocio, p.fecha_creacion_pedido,
+       pu.fecha_limite_resolucion_publicacion,
+       current_timestamp >= pu.fecha_limite_resolucion_publicacion AS fuera_de_plazo,
+       fn_calcular_total_pedido(p.id_pedido) AS total_solicitado
+FROM pedidos p JOIN estados_pedido e USING (id_estado_pedido)
+JOIN publicaciones pu USING (id_publicacion) JOIN productos pr USING (id_producto)
+WHERE e.nombre_estado_pedido = 'Pendiente';
+
+-- 05. Pedidos confirmados, con importe y situación de pago.
+CREATE OR REPLACE VIEW unibite.vw_pedidos_confirmados AS
+SELECT p.id_pedido, p.id_usuario AS id_comprador, pu.id_publicacion,
+       pu.titulo_publicacion, pr.id_negocio, p.fecha_confirmacion_pedido,
+       pu.fecha_entrega_publicacion, pu.fecha_limite_retiro_publicacion,
+       m.nombre_modalidad_pago, p.fecha_pago_pedido IS NOT NULL AS pagado_pedido,
+       fn_calcular_total_pedido(p.id_pedido) AS total_pedido
+FROM pedidos p JOIN estados_pedido e USING (id_estado_pedido)
+JOIN publicaciones pu USING (id_publicacion) JOIN productos pr USING (id_producto)
+LEFT JOIN modalidades_pago m USING (id_modalidad_pago)
+WHERE e.nombre_estado_pedido = 'Confirmado';
+
+-- 06. Historial de ventas entregadas; no implica que estén pagadas.
+CREATE OR REPLACE VIEW unibite.vw_pedidos_entregados AS
+SELECT p.id_pedido, p.id_usuario AS id_comprador, n.id_negocio,
+       n.id_usuario AS id_vendedor, n.nombre_negocio, pr.id_producto,
+       pr.nombre_producto, c.fecha_validacion_confirmacion_entrega AS fecha_entrega,
+       p.fecha_pago_pedido IS NOT NULL AS pagado_pedido,
+       fn_calcular_total_pedido(p.id_pedido) AS total_pedido
+FROM pedidos p JOIN estados_pedido e USING (id_estado_pedido)
+JOIN publicaciones pu USING (id_publicacion) JOIN productos pr USING (id_producto)
+JOIN negocios n USING (id_negocio)
+LEFT JOIN confirmaciones_entrega c USING (id_pedido)
+WHERE e.nombre_estado_pedido = 'Entregado';
+
+-- 07. Contrapropuestas pendientes y cantidades reservadas.
+CREATE OR REPLACE VIEW unibite.vw_contrapropuestas_pendientes AS
+SELECT c.id_contrapropuesta, p.id_pedido, p.id_usuario AS id_comprador,
+       pu.id_publicacion, pr.id_negocio, c.fecha_creacion_contrapropuesta,
+       pu.fecha_limite_resolucion_publicacion,
+       current_timestamp >= pu.fecha_limite_resolucion_publicacion AS fuera_de_plazo,
+       COALESCE((SELECT sum(d.cantidad_autorizada_detalle_contrapropuesta)
+          FROM detalle_contrapropuesta d WHERE d.id_contrapropuesta=c.id_contrapropuesta),0) AS unidades_reservadas,
+       fn_calcular_total_contrapropuesta(c.id_contrapropuesta) AS total_autorizado
+FROM contrapropuestas c JOIN pedidos p USING (id_pedido)
+JOIN estados_pedido e USING (id_estado_pedido)
+JOIN publicaciones pu USING (id_publicacion) JOIN productos pr USING (id_producto)
+WHERE c.estado_contrapropuesta = 'pendiente'
+  AND e.nombre_estado_pedido = 'Contrapropuesta pendiente';
+
+-- 08. Solicitudes de negocio pendientes de revisión administrativa.
+CREATE OR REPLACE VIEW unibite.vw_solicitudes_negocio_pendientes AS
+SELECT s.id_solicitud_negocio, n.id_negocio, n.nombre_negocio,
+       n.id_usuario AS id_solicitante, s.fecha_envio_solicitud_negocio,
+       s.estado_solicitud_negocio
+FROM solicitudes_negocio s JOIN negocios n USING (id_negocio)
+WHERE s.estado_solicitud_negocio = 'pendiente';
+
+-- 09. Notificaciones activas que aún no se han leído.
+CREATE OR REPLACE VIEW unibite.vw_notificaciones_pendientes AS
+SELECT id_notificacion, id_usuario, id_pedido, id_solicitud_negocio,
+       id_publicacion, titulo_notificacion, mensaje_notificacion,
+       fecha_creacion_notificacion
+FROM notificaciones
+WHERE estado_notificacion AND fecha_lectura_notificacion IS NULL;
+
+-- 10. Auditoría administrativa: metadatos, sin exponer documentos JSONB.
+CREATE OR REPLACE VIEW unibite.vw_auditoria_general AS
+SELECT a.id_auditoria, a.id_usuario, t.codigo_tipo_accion_auditoria,
+       t.nombre_tipo_accion_auditoria, a.tabla_auditoria,
+       a.registro_auditoria, a.descripcion_auditoria,
+       a.origen_auditoria, a.fecha_auditoria
+FROM auditoria a JOIN tipos_accion_auditoria t USING (id_tipo_accion_auditoria);
+
+-- Mantener las vistas restringidas al administrador/backend autorizado.
+REVOKE ALL ON unibite.vw_emprendimientos_activos, unibite.vw_productos_por_categoria,
+ unibite.vw_publicaciones_disponibles, unibite.vw_pedidos_pendientes,
+ unibite.vw_pedidos_confirmados, unibite.vw_pedidos_entregados,
+ unibite.vw_contrapropuestas_pendientes, unibite.vw_solicitudes_negocio_pendientes,
+ unibite.vw_notificaciones_pendientes, unibite.vw_auditoria_general FROM PUBLIC;
+DO $$
+DECLARE r text;
+BEGIN
+ FOR r IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon','authenticated') LOOP
+  EXECUTE format('REVOKE ALL ON unibite.vw_emprendimientos_activos, unibite.vw_productos_por_categoria, unibite.vw_publicaciones_disponibles, unibite.vw_pedidos_pendientes, unibite.vw_pedidos_confirmados, unibite.vw_pedidos_entregados, unibite.vw_contrapropuestas_pendientes, unibite.vw_solicitudes_negocio_pendientes, unibite.vw_notificaciones_pendientes, unibite.vw_auditoria_general FROM %I',r);
+ END LOOP;
+END $$;
+COMMIT;
+
+-- Comprobación de creación: deben aparecer diez filas.
+SELECT table_name AS vista FROM information_schema.views
+WHERE table_schema='unibite' AND table_name IN (
+ 'vw_emprendimientos_activos','vw_productos_por_categoria','vw_publicaciones_disponibles',
+ 'vw_pedidos_pendientes','vw_pedidos_confirmados','vw_pedidos_entregados',
+ 'vw_contrapropuestas_pendientes','vw_solicitudes_negocio_pendientes',
+ 'vw_notificaciones_pendientes','vw_auditoria_general')
+ORDER BY table_name;
