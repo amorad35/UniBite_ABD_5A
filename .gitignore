@@ -12,12 +12,20 @@ build/
 .next/
 coverage/
 
-# Backend (otras tecnologías posibles)
+# Backend anterior (.NET)
 bin/
 obj/
+
+# Backend Python y Django
 .venv/
+venv/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+db.sqlite3
 
 # Entornos de desarrollo
 .vs/
