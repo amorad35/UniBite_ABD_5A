@@ -516,6 +516,52 @@ CREATE INDEX ix_registros_legales_usuario_documento ON unibite.registros_legales
     (id_usuario,id_documento_legal,fecha_registro_legal DESC,id_registro_legal DESC);
 CREATE INDEX ix_registros_legales_documento ON unibite.registros_legales(id_documento_legal);
 
+CREATE TABLE unibite.configuracion_landing (
+
+    id_configuracion_landing BIGINT PRIMARY KEY DEFAULT 1,
+
+    titulo_principal VARCHAR(150) NOT NULL,
+
+    subtitulo_principal VARCHAR(150),
+
+    descripcion TEXT NOT NULL,
+
+    anuncio TEXT,
+
+    mostrar_anuncio BOOLEAN NOT NULL DEFAULT FALSE,
+
+    correo_contacto VARCHAR(254),
+
+    id_usuario BIGINT,
+
+    fecha_actualizacion TIMESTAMPTZ NOT NULL
+        DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT ck_landing_registro_unico
+        CHECK (id_configuracion_landing = 1),
+
+    CONSTRAINT ck_landing_titulo
+        CHECK (btrim(titulo_principal) <> ''),
+
+    CONSTRAINT ck_landing_descripcion
+        CHECK (btrim(descripcion) <> ''),
+
+    CONSTRAINT ck_landing_anuncio_visible
+        CHECK (
+            NOT mostrar_anuncio
+            OR (
+                anuncio IS NOT NULL
+                AND btrim(anuncio) <> ''
+            )
+        ),
+
+    CONSTRAINT fk_landing_usuario
+        FOREIGN KEY (id_usuario)
+        REFERENCES unibite.usuarios(id_usuario)
+        ON DELETE RESTRICT
+        ON UPDATE NO ACTION
+);
+
 -- Seguridad inicial: los roles de aplicación no reciben acceso directo.
 REVOKE ALL ON ALL TABLES IN SCHEMA unibite FROM PUBLIC;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA unibite FROM PUBLIC;
@@ -538,6 +584,6 @@ END;
 $$;
 COMMIT;
 
--- Comprobación de instalación: deben aparecer 36 tablas.
+-- Comprobación de instalación: deben aparecer 37 tablas.
 SELECT count(*) AS total_tablas FROM information_schema.tables
 WHERE table_schema = 'unibite' AND table_type = 'BASE TABLE';

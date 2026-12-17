@@ -815,13 +815,13 @@ BEGIN
         BEGIN
             CASE i
             WHEN 51 THEN
-                IF (SELECT count(*) FROM information_schema.tables WHERE table_schema='unibite' AND table_type='BASE TABLE') <> 36
+                IF (SELECT count(*) FROM information_schema.tables WHERE table_schema='unibite' AND table_type='BASE TABLE') <> 37
                    OR (SELECT count(*) FROM information_schema.views WHERE table_schema='unibite') <> 13
                    OR (SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='unibite' AND NOT t.tgisinternal) <> 15
                    OR (SELECT is_nullable FROM information_schema.columns WHERE table_schema='unibite' AND table_name='personas' AND column_name='id_carrera') IS DISTINCT FROM 'YES'
                    OR (SELECT count(*) FROM information_schema.columns WHERE table_schema='unibite' AND table_name='registros_legales' AND column_name IN ('id_usuario','id_documento_legal') AND is_nullable='NO') <> 2
                    OR (SELECT count(*) FROM pg_constraint WHERE conrelid='unibite.registros_legales'::regclass AND contype='f') <> 2
-                   OR (SELECT count(*) FROM pg_constraint f JOIN pg_class c ON c.oid=f.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='unibite' AND f.contype='f') <> 49
+                   OR (SELECT count(*) FROM pg_constraint f JOIN pg_class c ON c.oid=f.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='unibite' AND f.contype='f') <> 50
                    OR (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='unibite' AND c.relname IN ('documentos_legales','registros_legales') AND c.relrowsecurity) <> 2 THEN
                     RAISE EXCEPTION 'Estructura V2 incompleta o diferente';
                 END IF;
@@ -965,6 +965,218 @@ BEGIN
         END;
     END LOOP;
 END $$;
+
+-- ============================================================
+-- UniBite: pruebas de configuracion de la landing page.
+-- Casos adicionales 59 al 63.
+-- ============================================================
+
+DO $$
+DECLARE
+    i INTEGER;
+    titulo TEXT;
+    rechazo BOOLEAN;
+    restriccion TEXT;
+BEGIN
+    FOR i IN 59..63 LOOP
+
+        titulo := CASE i
+            WHEN 59 THEN 'Configuracion inicial de landing'
+            WHEN 60 THEN 'Actualizacion de contenido'
+            WHEN 61 THEN 'Configuracion global unica'
+            WHEN 62 THEN 'Rechazo de titulo vacio'
+            WHEN 63 THEN 'Rechazo de anuncio visible sin contenido'
+        END;
+
+        BEGIN
+            CASE i
+
+            -- PRUEBA 59: Configuracion inicial.
+            WHEN 59 THEN
+
+                IF (
+                    SELECT COUNT(*)
+                    FROM unibite.configuracion_landing
+                ) <> 1 OR NOT EXISTS (
+                    SELECT 1
+                    FROM unibite.configuracion_landing
+                    WHERE id_configuracion_landing = 1
+                      AND btrim(titulo_principal) <> ''
+                      AND btrim(descripcion) <> ''
+                ) THEN
+                    RAISE EXCEPTION
+                        'Configuracion inicial incorrecta';
+                END IF;
+
+            -- PRUEBA 60: Actualizacion de contenido.
+            WHEN 60 THEN
+
+                UPDATE unibite.configuracion_landing
+                SET titulo_principal = 'Titulo temporal de prueba',
+                    anuncio = 'Anuncio temporal de prueba',
+                    mostrar_anuncio = TRUE,
+                    fecha_actualizacion = clock_timestamp()
+                WHERE id_configuracion_landing = 1;
+
+                IF NOT EXISTS (
+                    SELECT 1
+                    FROM unibite.configuracion_landing
+                    WHERE id_configuracion_landing = 1
+                      AND titulo_principal = 'Titulo temporal de prueba'
+                      AND anuncio = 'Anuncio temporal de prueba'
+                      AND mostrar_anuncio = TRUE
+                ) THEN
+                    RAISE EXCEPTION
+                        'No se guardaron los cambios';
+                END IF;
+
+            -- PRUEBA 61: Registro global unico.
+            WHEN 61 THEN
+
+                rechazo := FALSE;
+
+                BEGIN
+                    INSERT INTO unibite.configuracion_landing (
+                        id_configuracion_landing,
+                        titulo_principal,
+                        descripcion
+                    )
+                    VALUES (
+                        1,
+                        'Configuracion duplicada',
+                        'Registro temporal'
+                    );
+
+                EXCEPTION WHEN unique_violation THEN
+                    rechazo := TRUE;
+                END;
+
+                IF NOT rechazo THEN
+                    RAISE EXCEPTION
+                        'Permitio duplicar la configuracion';
+                END IF;
+
+                rechazo := FALSE;
+
+                BEGIN
+                    INSERT INTO unibite.configuracion_landing (
+                        id_configuracion_landing,
+                        titulo_principal,
+                        descripcion
+                    )
+                    VALUES (
+                        2,
+                        'Segunda configuracion',
+                        'Registro temporal'
+                    );
+
+                EXCEPTION WHEN check_violation THEN
+                    GET STACKED DIAGNOSTICS
+                        restriccion = CONSTRAINT_NAME;
+
+                    IF restriccion = 'ck_landing_registro_unico' THEN
+                        rechazo := TRUE;
+                    ELSE
+                        RAISE;
+                    END IF;
+                END;
+
+                IF NOT rechazo THEN
+                    RAISE EXCEPTION
+                        'Permitio una segunda configuracion';
+                END IF;
+
+            -- PRUEBA 62: Titulo vacio.
+            WHEN 62 THEN
+
+                rechazo := FALSE;
+
+                BEGIN
+                    UPDATE unibite.configuracion_landing
+                    SET titulo_principal = '   '
+                    WHERE id_configuracion_landing = 1;
+
+                EXCEPTION WHEN check_violation THEN
+                    GET STACKED DIAGNOSTICS
+                        restriccion = CONSTRAINT_NAME;
+
+                    IF restriccion = 'ck_landing_titulo' THEN
+                        rechazo := TRUE;
+                    ELSE
+                        RAISE;
+                    END IF;
+                END;
+
+                IF NOT rechazo THEN
+                    RAISE EXCEPTION
+                        'Permitio guardar un titulo vacio';
+                END IF;
+
+            -- PRUEBA 63: Anuncio visible sin contenido.
+            WHEN 63 THEN
+
+                rechazo := FALSE;
+
+                BEGIN
+                    UPDATE unibite.configuracion_landing
+                    SET anuncio = NULL,
+                        mostrar_anuncio = TRUE
+                    WHERE id_configuracion_landing = 1;
+
+                EXCEPTION WHEN check_violation THEN
+                    GET STACKED DIAGNOSTICS
+                        restriccion = CONSTRAINT_NAME;
+
+                    IF restriccion = 'ck_landing_anuncio_visible' THEN
+                        rechazo := TRUE;
+                    ELSE
+                        RAISE;
+                    END IF;
+                END;
+
+                IF NOT rechazo THEN
+                    RAISE EXCEPTION
+                        'Permitio mostrar un anuncio sin contenido';
+                END IF;
+
+            END CASE;
+
+            -- Revertir los cambios temporales del caso.
+            RAISE SQLSTATE 'UB001'
+                USING MESSAGE = 'Revertir caso satisfactorio';
+
+        EXCEPTION
+
+            WHEN SQLSTATE 'UB001' THEN
+
+                INSERT INTO pg_temp.resultados_pruebas_unibite
+                VALUES (
+                    i,
+                    'Landing page',
+                    titulo,
+                    'Regla de configuracion valida',
+                    'OK',
+                    'Comprobado; cambios revertidos'
+                );
+
+            WHEN OTHERS THEN
+
+                INSERT INTO pg_temp.resultados_pruebas_unibite
+                VALUES (
+                    i,
+                    'Landing page',
+                    titulo,
+                    'Regla de configuracion valida',
+                    'ERROR',
+                    SQLSTATE || ': ' || SQLERRM
+                );
+
+        END;
+
+    END LOOP;
+END $$;
+
+
 COMMIT;
 SELECT numero,tipo,elemento,esperado,resultado,detalle,
        count(*) FILTER(WHERE resultado='OK') OVER() AS total_ok,

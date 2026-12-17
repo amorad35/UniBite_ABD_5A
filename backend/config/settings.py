@@ -40,7 +40,20 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+
+    # Aplicaciones de UniBite
+    'apps.usuarios',
+    'apps.emprendimientos',
+    'apps.productos',
+    'apps.publicaciones',
+    'apps.pedidos',
+    'apps.notificaciones',
+    'apps.auditoria',
+    'apps.resenas',
+    'apps.legal',
+    'apps.landing',
 ]
+
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
