@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mi panel · UniBite</title>
+  <link rel="icon" href="assets/img/logo.svg">
+  <link rel="stylesheet" href="css/unibite.css">
+  <link rel="stylesheet" href="css/panel.css">
+  <link rel="stylesheet" href="css/campus.css">
+</head>
+<body class="panel"><header id="ub-head"></header>
+  <aside class="lateral" id="lateral" aria-label="Menú principal">
+    <div class="menu-titulo">Herramientas</div>
+    <nav id="menu"></nav>
+  </aside>
+  <div class="velo-menu" id="velo-menu"></div>
+  <div class="area">
+    <header class="barra">
+      <button class="btn btn-fantasma btn-icono hamburguesa" id="hamburguesa" aria-label="Abrir menú" aria-controls="lateral">☰</button>
+      <div class="migas" id="migas"></div>
+    </header>
+    <main class="contenido" id="vista" tabindex="-1"><div class="cargando">Cargando tu panel…</div></main>
+  </div>
+  <footer class="pie-panel"><a class="marca" href="index.html"><img src="assets/img/logo.svg" alt=""><b>Uni<i>Bite</i></b></a><a href="catalogo.html">Catálogo</a><a href="panel.html#/emprender">Emprender</a><a href="index.html#documentos">Información legal</a><span>UTEQ · ABD 5A · Demo local sin pagos reales</span></footer>
+  <script src="js/demo-datos.js"></script>
+  <script src="js/demo-api.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/campus.js"></script>
+  <script src="js/vendor/qr-encoder.js"></script>
+  <script src="js/panel.js"></script>
+</body>
+</html>

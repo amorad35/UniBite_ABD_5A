@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UniBite · Lo que se cocina en el campus</title>
+  <meta name="description" content="UniBite conecta a los emprendimientos de comida de estudiantes con toda la comunidad universitaria.">
+  <link rel="icon" href="assets/img/logo.svg">
+  <link rel="stylesheet" href="css/unibite.css">
+  <link rel="stylesheet" href="css/landing.css">
+  <link rel="stylesheet" href="css/campus.css">
+</head>
+<body>
+  <a class="oculto" href="#contenido">Saltar al contenido</a>
+  <header id="ub-head"></header>
+  <main id="contenido">
+    <!-- Cada sección se arma con lo configurado en el panel de administración
+         (tablas secciones_landing, destacados_landing y recomendaciones_landing). -->
+    <div class="cargando" id="cargando-landing" style="padding:6rem 0">Cargando UniBite…</div>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor">
+      <div class="pie-rejilla">
+        <div>
+          <a class="marca" href="index.html"><img src="assets/img/logo.svg" alt=""><b>Uni<i>Bite</i></b></a>
+          <p style="margin-top:1rem" id="pie-texto">Plataforma de emprendimientos gastronómicos estudiantiles.</p>
+        </div>
+        <div><h4>Explora</h4><ul><li><a href="catalogo.html">Catálogo</a></li><li><a href="#destacados">Recomendados</a></li><li><a href="acceso.html">Ingresar</a></li></ul></div>
+        <div><h4>Contacto</h4><ul id="contacto"></ul></div>
+        <div><h4>Legal</h4><ul id="documentos"><li>Cargando…</li></ul></div>
+      </div>
+      <div class="pie-legal"><span id="pie-legal">© 2026 UniBite · Grupo 5 · Administración de Bases de Datos</span><span>Los pagos se coordinan directamente con cada emprendimiento.</span></div>
+    </div>
+  </footer>
+
+  <div class="velo"></div>
+  <div class="modal" id="modal-doc" role="dialog" aria-modal="true"></div>
+
+  <script src="js/demo-datos.js"></script>
+  <script src="js/demo-api.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/campus.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/landing.js"></script>
+</body>
+</html>

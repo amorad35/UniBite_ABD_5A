@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ingresar · UniBite</title>
+  <link rel="icon" href="assets/img/logo.svg">
+  <link rel="stylesheet" href="css/unibite.css">
+  <link rel="stylesheet" href="css/acceso.css">
+  <link rel="stylesheet" href="css/campus.css">
+</head>
+<body class="acceso">
+<header id="ub-head"></header>
+  <main class="acceso-panel">
+    <a class="volver" href="index.html">← Volver al inicio</a>
+    <div class="acceso-caja">
+      <div class="pestanas" role="tablist">
+        <button role="tab" id="tab-ingresar" aria-selected="true">Ingresar</button>
+        <button role="tab" id="tab-registro" aria-selected="false">Crear cuenta</button>
+      </div>
+
+      <!-- Inicio de sesión -->
+      <form id="form-ingresar" novalidate>
+        <h1>¡Hola de nuevo!</h1>
+        <p class="texto-suave">Usa datos ficticios en esta demostración local.</p>
+        <label class="campo"><span>Correo</span><input type="email" name="correo" autocomplete="email" required></label>
+        <label class="campo"><span>Contraseña</span>
+          <span class="clave"><input type="password" name="contrasena" autocomplete="current-password" required>
+          <button type="button" class="ver-clave" aria-label="Mostrar contraseña">👁</button></span></label>
+        <p class="error-campo" id="error-ingresar" role="alert"></p>
+        <button class="btn btn-accion ancho">Ingresar</button>
+      </form>
+
+      <!-- Registro -->
+      <form id="form-registro" hidden novalidate>
+        <h1>Crea tu cuenta</h1>
+        <p class="texto-suave">Empiezas como comprador. Luego puedes solicitar tu emprendimiento.</p>
+        <div class="fila-campos">
+          <label class="campo"><span>Nombres</span><input name="nombres" required maxlength="100" autocomplete="given-name"></label>
+          <label class="campo"><span>Apellidos</span><input name="apellidos" required maxlength="100" autocomplete="family-name"></label>
+        </div>
+        <div class="fila-campos">
+          <label class="campo"><span>Soy</span><select name="id_tipo_persona" id="tipo-persona" required></select></label>
+          <label class="campo" id="campo-carrera"><span>Carrera</span><select name="id_carrera" id="carrera"></select></label>
+        </div>
+        <label class="campo"><span>Correo principal</span><input type="email" name="correo" required autocomplete="email"><small>En la demo verás el código de verificación en pantalla.</small></label>
+        <div class="fila-campos">
+          <label class="campo"><span>Contraseña</span><input type="password" name="contrasena" minlength="8" required autocomplete="new-password"><small>Mínimo 8 caracteres. Usa una contraseña ficticia para esta demo.</small></label>
+          <label class="campo"><span>Teléfono de contacto</span><input name="telefono" required type="tel" maxlength="20" autocomplete="tel"></label>
+        </div>
+        <div id="legales"></div>
+        <p class="error-campo" id="error-registro" role="alert"></p>
+        <button class="btn btn-accion ancho">Crear cuenta</button>
+      </form>
+
+      <!-- Verificación de correo -->
+      <form id="form-verificar" hidden novalidate>
+        <h1>Revisa tu correo</h1>
+        <p class="texto-suave" id="verificar-texto">Escribe el código de 6 dígitos.</p>
+        <div class="roles-trigger" id="roles-trigger"></div>
+        <label class="campo"><span>Código de verificación</span>
+          <input name="codigo" class="codigo" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" required></label>
+        <p class="error-campo" id="error-verificar" role="alert"></p>
+        <button class="btn btn-accion ancho">Verificar</button>
+        <div class="acciones-verificar">
+          <button type="button" class="btn btn-fantasma btn-sm" id="reenviar">Reenviar código</button>
+          <a class="btn btn-fantasma btn-sm" href="panel.html">Hacerlo después</a>
+        </div>
+      </form>
+    </div>
+  </main>
+  <div class="velo"></div>
+  <div class="modal" id="modal-doc" role="dialog" aria-modal="true"></div>
+  <script src="js/demo-datos.js"></script>
+  <script src="js/demo-api.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/campus.js"></script>
+  <script src="js/acceso.js"></script>
+</body>
+</html>

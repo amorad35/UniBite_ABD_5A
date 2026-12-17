@@ -1,0 +1,65 @@
+/* Landing page de UniBite */
+.hero { padding: 3.5rem 0 4.5rem; position: relative; overflow: hidden; }
+.hero-rejilla { display: grid; grid-template-columns: 1.1fr .9fr; gap: 3rem; align-items: center; }
+.hero-lead { font-size: 1.12rem; color: var(--tinta-2); max-width: 34rem; }
+.hero-buscador { max-width: 520px; margin: 1.6rem 0 1.1rem; box-shadow: var(--sombra); }
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.hero-visual { position: relative; min-height: 480px; }
+.hero-foto { position: absolute; object-fit: cover; box-shadow: var(--sombra-alta); }
+.hero-foto.principal { inset: 0 0 60px 70px; width: calc(100% - 70px); height: calc(100% - 60px); border-radius: 28px; }
+.hero-foto.secundaria { width: 210px; height: 210px; left: 0; bottom: 0; border-radius: 24px; border: 6px solid #fff; }
+.hero-pastilla { position: absolute; top: 22px; left: 92px; background: var(--mostaza); color: var(--bosque); font-weight: 700; font-size: .85rem; padding: .5em 1em; border-radius: 999px; box-shadow: var(--sombra); }
+.ticket {
+  position: absolute; right: -10px; bottom: 20px;
+  width: 270px; background: var(--papel); padding: 1.2rem 1.3rem 1.5rem; box-shadow: var(--sombra-alta); border-radius: 18px 18px 0 0;
+  font-size: .9rem;
+  -webkit-mask: radial-gradient(circle at 8px 100%, transparent 7px, #000 7.5px) -8px 0 / 16px 100% repeat-x;
+          mask: radial-gradient(circle at 8px 100%, transparent 7px, #000 7.5px) -8px 0 / 16px 100% repeat-x;
+}
+.ticket-cab { display: flex; justify-content: space-between; border-bottom: 2px dashed var(--linea); padding-bottom: .6rem; margin-bottom: .6rem; color: var(--bosque); }
+.ticket-linea, .ticket-total { display: flex; justify-content: space-between; padding: .32rem 0; }
+.ticket-linea b { font-size: 1.05rem; }
+.ticket-total { border-top: 2px dashed var(--linea); margin-top: .5rem; padding-top: .7rem; font-weight: 700; color: var(--bosque); }
+.ticket-pie { text-align: center; font-size: .7rem; color: #418c5d; font-weight: 700; margin-top: .8rem; letter-spacing: .08em; text-transform: uppercase; }
+
+.seccion { padding: 3.5rem 0; }
+.seccion-cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1.8rem; flex-wrap: wrap; }
+.seccion-cab h2 { margin: 0; }
+
+/* Recomendaciones configurables desde el panel (recomendaciones_landing) */
+.recos { background: #fff; border-block: 1px solid var(--linea); }
+.recos-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1.2rem; }
+.reco { padding: 1.4rem; border-radius: var(--radio); background: var(--bosque-suave); display: flex; flex-direction: column; gap: .4rem; }
+.reco:first-child { background: var(--mostaza); }
+.reco-icono { font-size: 1.8rem; line-height: 1; }
+.reco h3 { margin: .4rem 0 0; font-size: 1.1rem; }
+.reco p { margin: 0; color: var(--tinta-2); font-size: .95rem; flex: 1; }
+.reco footer { display: flex; justify-content: space-between; gap: .6rem; flex-wrap: wrap; font-size: .85rem; color: var(--bosque); margin-top: .6rem; }
+.reco footer a { color: var(--bosque-2); font-weight: 600; }
+
+.negocios { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.2rem; }
+.negocio { display: flex; gap: 1rem; align-items: center; padding: 1.1rem; background: var(--papel); border-radius: var(--radio); box-shadow: var(--sombra); text-decoration: none; color: inherit; transition: transform .2s; }
+.negocio:hover { transform: translateY(-3px); }
+.negocio-logo { width: 58px; height: 58px; border-radius: 16px; display: grid; place-items: center; font-family: var(--f-titulo); font-size: 1.5rem; font-weight: 700; color: #fff; background: var(--bosque); flex-shrink: 0; }
+.negocio:nth-child(3n+2) .negocio-logo { background: var(--tomate); }
+.negocio:nth-child(3n+3) .negocio-logo { background: var(--mostaza); color: var(--bosque); }
+.negocio h3 { margin: 0 0 .15rem; font-size: 1.08rem; }
+.negocio p { margin: 0; font-size: .88rem; color: var(--gris); }
+
+.lugares-caja { display: grid; grid-template-columns: 1fr 1.2fr; gap: 2rem; align-items: center; }
+.lugares { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .8rem; }
+.lugares li { background: var(--papel); border: 1.5px dashed var(--bosque-2); border-radius: var(--radio-sm); padding: .9rem 1rem; font-weight: 600; color: var(--bosque); display: flex; gap: .5rem; align-items: center; }
+.lugares li::before { content: "📍"; }
+.lugares li { border-color: #b9d4bf; }
+
+.cta { display: grid; grid-template-columns: 1.4fr .6fr; gap: 2rem; align-items: center; background: var(--bosque); color: #e9f1ec; border-radius: 28px; padding: 3rem; position: relative; overflow: hidden; }
+.cta h2 { color: #fff; }
+.cta img { width: 100%; max-width: 320px; aspect-ratio: 1; object-fit: cover; border-radius: 24px; justify-self: center; }
+
+@media (max-width: 960px) {
+  .hero-rejilla, .lugares-caja, .cta { grid-template-columns: 1fr; }
+  .hero-visual { min-height: 400px; }
+  .ticket { right: 0; }
+  .cta img { display: none; }
+}
+@media (max-width: 560px) { .cta { padding: 2rem 1.4rem; } }
