@@ -1,50 +1,85 @@
-# UniBite — Base de datos V2 (36 tablas)
+# UniBite — Base de datos V2 actualizada (37 tablas)
 
-## Ejecutar en pgAdmin
+**16 de diciembre de 2026 · PostgreSQL 18**
 
-**Este ZIP contiene los SQL completos, ya consolidados. No necesita Python, un generador, un BAT, GitHub ni el script 10.**
+Esta versión amplía la V2 de 36 tablas con una configuración global de la landing page. Conserva las tablas comerciales, legales y los elementos programables anteriores.
 
-1. Extrae el ZIP.
-2. Inicia tu contenedor PostgreSQL (Docker) y conéctate desde pgAdmin.
-3. Crea una base de datos nueva, por ejemplo `unibite_v2_pruebas`. No uses la BD de 34 tablas ni una BD con datos reales.
-4. En la nueva base, abre Query Tool. Abre el archivo 01 y ejecuta **todo el archivo** (F5, sin seleccionar un fragmento). Repite con 02, 03, 04, 05, 06, 07 y 08, en ese orden. Usa la misma conexión a la base nueva; 08 debe ejecutarse completo en una sola sesión.
-5. Si aparece un error de instalación, detente; no continúes con el siguiente archivo. Cada archivo tiene su propia transacción. Para reiniciar desde cero, utiliza otra base nueva, sin borrar la anterior.
-6. Al terminar 08, revisa la columna `resultado` y los totales. Se esperan 58 OK y 0 ERROR. Si hay un ERROR, revisa `detalle` y no consideres la V2 aprobada.
+## 1. Elegir el procedimiento correcto
 
-| Orden | Archivo | Resultado esperado |
+| Estado de la base | Procedimiento |
+|---|---|
+| Base vacía | Ejecutar 01–08 en orden. No ejecutar 11. |
+| V2 anterior: 36 tablas y 49 FK | Respaldar y ejecutar `11_configuracion_landing.sql` una sola vez. No repetir 01 ni 02. |
+| V2 actualizada: 37 tablas y 50 FK | No ejecutar 01, 02 ni 11 de nuevo. Verificar estructura y datos. |
+| Modelo de 34 tablas u otra versión | No ejecutar 11 directamente; coordinar una actualización compatible. |
+
+En pgAdmin, seleccionar la base correcta en el servidor local y abrir Query Tool. En VS Code se guardan los archivos; en pgAdmin se ejecutan. Ejecutar cada SQL completo (F5 sin selección), revisando los mensajes antes de pasar al siguiente. No eliminar bases ni volúmenes para actualizar. Realizar respaldo antes del incremental.
+
+## 2. Instalación consolidada en una base vacía
+
+| Orden | Archivo | Contenido esperado |
 |---|---|---|
-| 1 | `01_estructura_unibite.sql` | Esquema `unibite`, 36 tablas, 49 FK, restricciones e índices. |
-| 2 | `02_datos_iniciales.sql` | Catálogos y datos demo originales: 6 usuarios, 3 negocios, 4 productos, 5 publicaciones, 10 pedidos y 2 contrapropuestas. |
+| 1 | `01_estructura_unibite.sql` | Esquema `unibite`, 37 tablas, 50 FK, restricciones e índices. |
+| 2 | `02_datos_iniciales.sql` | Catálogos y datos demo: 6 usuarios, 3 negocios, 4 productos, 5 publicaciones, 10 pedidos, 2 contrapropuestas y 1 configuración de landing. |
 | 3 | `03_funciones.sql` | 10 funciones originales. |
-| 4 | `04_vistas.sql` | 13 vistas (10 originales + 3 nuevas). |
+| 4 | `04_vistas.sql` | 13 vistas (10 originales + 3 adicionales V2). |
 | 5 | `05_cursores.sql` | 10 rutinas de cursores originales. |
-| 6 | `06_triggers.sql` | 15 disparadores (10 originales + 5 nuevos) y sus funciones auxiliares. |
+| 6 | `06_triggers.sql` | 15 triggers (10 originales + 5 adicionales V2) y funciones auxiliares. |
 | 7 | `07_procedimientos.sql` | 10 procedimientos originales. |
-| 8 | `08_pruebas.sql` | Una tabla de resultados de 58 casos (50 originales + 8 adicionales). |
+| 8 | `08_pruebas.sql` | 63 casos de prueba (50 originales + 8 V2 + 5 landing). |
 
-Los archivos Markdown son documentación, no SQL. No existe un paso 09 o 10 para la instalación. El 09 de evidencias individuales no venía en el ZIP original aportado y no es necesario para instalar ni probar la V2; se conserva en el repositorio académico.
+Los archivos Markdown son documentación, no SQL. El script 09 de evidencias individuales se conserva en la actividad académica anterior. El antiguo incremental 10 no se aplica sobre la V2 consolidada. El 11 es una ruta de actualización alternativa, no un noveno paso de instalación limpia. El incremental crea la tabla y su fila inicial; en la instalación nueva, 01 crea la tabla y 02 carga la fila.
 
-## Cambios respecto a la base de 34 tablas
+## 3. Cambios históricos de 34 a 36 tablas
 
-- Nuevas entidades `documentos_legales` y `registros_legales`, con PK BIGINT, dos FK, índices, versiones, acciones e historial. No se insertan documentos o aceptaciones reales o ficticios permanentes.
-- Se conserva `personas.id_carrera` nullable y se exige carrera para estudiantes mediante trigger. Docentes y personal administrativo no están obligados.
-- Se permite el mismo correo principal e institucional para la misma cuenta, conservando la unicidad cruzada entre cuentas. No se marca automáticamente la verificación.
-- Se exige cuenta activa, correos verificados y cédula al crear un negocio pendiente/aprobado o cambiarlo a esos estados. El backend deberá controlar la pérdida posterior de estos requisitos.
-- Se añaden vistas `vw_documentos_legales_vigentes`, `vw_ultima_accion_legal_usuario` y `vw_publicaciones_por_carrera`.
-- Se mantienen las modalidades Flexible/Estricta y las reglas de pedidos, pagos externos, entrega y reutilización de productos. No se agregan horarios semanales ni se altera la estructura comercial original.
-- Se mantienen las 34 tablas anteriores. No se incorpora Django Admin. El esquema no depende de Supabase Auth.
+- Se agregaron `documentos_legales` y `registros_legales`, con versiones, acciones e historial. No se cargan documentos legales ni aceptaciones permanentes ficticias.
+- `personas.id_carrera` admite NULL, pero un trigger exige carrera para estudiantes; docentes y personal administrativo no están obligados.
+- Se admite el mismo correo principal e institucional en una cuenta, manteniendo la unicidad cruzada entre cuentas. No se marca automáticamente la verificación.
+- Se exige cuenta activa, correos verificados y cédula al crear o pasar un negocio a pendiente/aprobado. El backend debe controlar la pérdida posterior de estos requisitos.
+- Se incorporaron `vw_documentos_legales_vigentes`, `vw_ultima_accion_legal_usuario` y `vw_publicaciones_por_carrera`.
+- Se mantienen modalidades Flexible/Estricta, pagos externos, entrega y reutilización de productos. No se agregan horarios semanales ni se altera la estructura comercial. No se depende de Supabase Auth.
 
-## Pruebas y conservación
+## 4. Cambio de 36 a 37 tablas: landing configurable
 
-El 08 requiere los datos demo de 02 sin modificaciones externas. Cada caso revierte sus cambios por subtransacción; las secuencias de identidad pueden avanzar. La prueba final muestra los 58 resultados juntos. No ejecutar 08 en una base con datos reales. Los casos adicionales comprueban estructura, carrera, correos, requisitos de negocio, versiones legales, eventos legales, revocaciones y recomendaciones por carrera.
+`unibite.configuracion_landing` contiene nueve columnas:
 
-## Verificación realizada y límites
+| Columna | Tipo | Regla |
+|---|---|---|
+| `id_configuracion_landing` | BIGINT | PK, DEFAULT 1, CHECK = 1. |
+| `titulo_principal` | VARCHAR(150) | NOT NULL, no vacío. |
+| `subtitulo_principal` | VARCHAR(150) | Nullable. |
+| `descripcion` | TEXT | NOT NULL, no vacía. |
+| `anuncio` | TEXT | Nullable; obligatorio si se muestra. |
+| `mostrar_anuncio` | BOOLEAN | NOT NULL, DEFAULT FALSE. |
+| `correo_contacto` | VARCHAR(254) | Nullable; validar formato en backend si se informa. |
+| `id_usuario` | BIGINT | FK nullable a `usuarios.id_usuario`; ON DELETE RESTRICT, ON UPDATE NO ACTION. |
+| `fecha_actualizacion` | TIMESTAMPTZ | NOT NULL, DEFAULT CURRENT_TIMESTAMP. |
 
-Se verificó estáticamente el contenido de los ocho SQL originales mediante sus SHA Git, los puntos de integración, el recuento de objetos y las 49 relaciones del documento de cardinalidades contra las declaraciones de FK. Las funciones, cursores y procedimientos originales se conservan byte por byte. Los 50 cuerpos de prueba originales se conservaron y se añadieron ocho pruebas, con una única transacción de pruebas y una consulta final. Los datos demo de 02 fueron conservados porque cumplen las nuevas condiciones; no se ha cambiado su carga.
+La PK fija permite como máximo una fila. La fila inicial es creada por 02 o por 11; el CHECK no impide por sí solo eliminarla. No exponer operaciones ordinarias de creación o eliminación al administrador. La FK identifica al último editor, no demuestra que tenga permisos administrativos; la aplicación deberá validarlos. El usuario es NULL en la inicialización. La fecha se asigna al insertar y el backend debe actualizarla en cada modificación. Se mantiene RLS habilitado y se retira acceso a PUBLIC. Antes de desplegar, definir los permisos del rol de aplicación; no confundir RLS con autorización de usuarios de UniBite.
 
-**No se ha ejecutado el SQL consolidado en PostgreSQL**: este entorno no dispone del servidor ni de Docker. Los 58 OK son el resultado esperado, no un resultado certificado. Tampoco se ha certificado la sintaxis/semántica mediante el motor ni la seguridad de producción. La primera ejecución se debe hacer en la base de pruebas indicada.
+## 5. Pruebas y conservación de datos
 
-## Comprobación opcional de objetos
+`08_pruebas.sql` requiere los datos demo de 02 sin cambios externos incompatibles. No ejecutarlo en una base con información real. Cada caso revierte sus cambios mediante subtransacción; las secuencias pueden avanzar. La prueba 51 comprueba ahora 37 tablas, 50 FK, 13 vistas y 15 triggers. Los casos 59–63 comprueban configuración inicial, actualización de contenido, registro único, título no vacío y anuncio visible con contenido.
+
+Al finalizar 08, consultar **en la misma sesión de Query Tool**:
+
+```sql
+SELECT COUNT(*) AS total_pruebas,
+       COUNT(*) FILTER (WHERE resultado = 'OK') AS aprobadas,
+       COUNT(*) FILTER (WHERE resultado = 'ERROR') AS errores
+FROM pg_temp.resultados_pruebas_unibite;
+```
+
+Resultado esperado: 63, 63, 0. Si hay errores:
+
+```sql
+SELECT numero, elemento, detalle
+FROM pg_temp.resultados_pruebas_unibite
+WHERE resultado <> 'OK'
+ORDER BY numero;
+```
+
+## 6. Comprobación de objetos
 
 ```sql
 SELECT count(*) AS tablas FROM information_schema.tables
@@ -54,10 +89,13 @@ SELECT count(*) AS claves_foraneas FROM pg_constraint f JOIN pg_class c ON c.oid
 JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='unibite' AND f.contype='f';
 SELECT count(*) AS disparadores FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
 JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='unibite' AND NOT t.tgisinternal;
+SELECT * FROM unibite.configuracion_landing WHERE id_configuracion_landing=1;
 ```
 
-Se esperan 36 tablas, 13 vistas, 49 FK y 15 triggers. Los 58 elementos programables siguen el criterio académico: 10 funciones + 13 vistas + 10 cursores + 15 triggers + 10 procedimientos; no cuenta aparte las funciones auxiliares de disparadores.
+Esperado: 37 tablas, 13 vistas, 50 FK, 15 triggers y 1 fila de configuración. El inventario académico de 58 elementos programables se conserva: 10 funciones + 13 vistas + 10 cursores + 15 triggers + 10 procedimientos. Los 63 casos de prueba no equivalen a 63 elementos programables.
 
-## Siguiente etapa del proyecto (no forma parte de esta instalación)
+## 7. Evidencias y límites
 
-Python + Django + Django REST Framework + Django ORM + PostgreSQL en Docker, sin Django Admin. Integrar modelos y migraciones para reconstruir el esquema, incluyendo SQL personalizado. No ejecutar simultáneamente las migraciones de creación y los SQL de instalación sobre el mismo esquema. Mantener la evidencia S5-S7 en GitHub sin cambios. Antes del uso real, configurar permisos y RLS del rol backend, validar el dominio institucional, gestionar pérdida de requisitos, verificar autenticación/autorización, definir reglas de consentimiento por finalidad y retención/supresión, redactar los documentos legales reales y preparar catálogos reales. La carga 02 incluye datos ficticios y no es una carga de producción.
+El equipo de preparación comprobó el 16/12/2026 en `unibite_db` las 37 tablas, 50 FK y una fila de configuración. La ejecución de 08 devolvió 63 filas; falta confirmar el total de estados OK/ERROR con la consulta de resumen. La instalación consolidada desde cero de esta actualización no se ha repetido. Véase [Verificacion.md](Verificacion.md).
+
+Django tiene 37 modelos registrados por módulos, con `managed=False`. Se comprobó una lectura ORM de la landing; esto no certifica todas las escrituras ni la autorización. No ejecutar migraciones de creación hasta acordar la estrategia. Antes del uso real, configurar roles, RLS, autenticación, autorización, dominio institucional, documentos legales, retención y catálogos definitivos. Mantener la evidencia S5-S7 intacta.

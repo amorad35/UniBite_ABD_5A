@@ -189,6 +189,31 @@ BEGIN
   SELECT id_tipo_accion_auditoria,'productos',jsonb_build_object('id_producto',pr[1]),jsonb_build_object('nombre_producto','Empanadas','precio_producto',0.75),'Carga inicial de prueba','base_datos' FROM tipos_accion_auditoria WHERE codigo_tipo_accion_auditoria='INSERTAR';
   -- resenas_productos se mantiene vacía: ampliación futura.
 END $$;
+
+-- Configuracion inicial de la landing page.
+
+INSERT INTO unibite.configuracion_landing (
+    id_configuracion_landing,
+    titulo_principal,
+    subtitulo_principal,
+    descripcion,
+    anuncio,
+    mostrar_anuncio,
+    correo_contacto,
+    id_usuario
+)
+VALUES (
+    1,
+    'Un buen antojo empieza cerca.',
+    'El marketplace de tu campus',
+    'Descubre los emprendimientos gastronomicos de tu comunidad universitaria.',
+    NULL,
+    FALSE,
+    NULL,
+    NULL
+);
+
+
 COMMIT;
 -- Resumen esperado de la carga.
 SELECT (SELECT count(*) FROM unibite.usuarios) AS usuarios,

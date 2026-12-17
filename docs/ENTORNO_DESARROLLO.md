@@ -1,50 +1,51 @@
-# UniBite V2 — Preparación del entorno de desarrollo
+# UniBite V2 — Preparación y actualización del entorno de desarrollo
 
 **UTEQ · Ingeniería de Software · Grupo 5**
+**16 de diciembre de 2026 · 37 tablas y backend modular**
 
-Esta guía permite reproducir el entorno común de desarrollo de UniBite. La configuración inicial fue comprobada en Windows con Python 3.14.7, Django 5.2.20 y PostgreSQL 18. La aplicación todavía no está implementada en Python.
+La guía permite reproducir el entorno compartido. Se ha comprobado en el equipo inicial la conexión a PostgreSQL, los 37 modelos registrados y la consulta ORM de la landing. La API y la integración de interfaz aún están pendientes.
 
 ## 1. Herramientas necesarias
 
 - Git y GitHub Desktop (o Git desde terminal).
-- Visual Studio Code con las extensiones Python y Pylance.
-- Python 3.14, preferiblemente la misma versión utilizada en el entorno base.
+- Visual Studio Code con Python y Pylance.
+- Python 3.14, preferiblemente 3.14.7 como en el entorno base.
 - Docker Desktop con Docker Compose.
 - pgAdmin 4.
 
-Tecnologías del proyecto: Python, Django, Django REST Framework, Django ORM, Psycopg, PostgreSQL y SQL/PLpgSQL. No se utilizará Django Admin. El código C# anterior se conserva como referencia histórica durante la transición, no como backend activo.
+Tecnologías: Django 5.2.20, Django REST Framework 3.18.3, Django ORM, Psycopg 3.3.10, PostgreSQL 18 y SQL/PLpgSQL. No se utilizará Django Admin; el código C# previo no es el backend activo.
 
-## 2. Obtener el repositorio
+## 2. Obtener o actualizar el repositorio
 
-En GitHub Desktop, clonar `UniBite_ABD_5A` si aún no se tiene. Si ya existe una copia local, comprobar que no haya cambios pendientes y actualizar `main` mediante Fetch origin y Pull origin. Estas instrucciones aplican una vez integrado el Pull Request de la rama `feature/base-python-v2` en `main`.
+En GitHub Desktop, clonar `UniBite_ABD_5A` si no existe una copia local. Si ya existe, guardar los cambios propios, seleccionar `main`, ejecutar Fetch origin y Pull origin si corresponde. La actualización de 37 tablas estará en `main` cuando se revise y fusione el Pull Request de `landing-configurable`. No asumir que ya fue integrado ni desarrollar sobre `main` directamente.
 
-Abrir el repositorio en VS Code. Ejecutar los comandos desde su carpeta raíz.
+Abrir la carpeta raíz del repositorio en VS Code. Ejecutar allí los comandos de terminal de esta guía; utilizar pgAdmin para los SQL.
 
-## 3. Preparar Python
+## 3. Preparar Python (solo si hace falta)
 
-En Windows (PowerShell):
+Windows, PowerShell:
 
 ```powershell
+# Crear únicamente si no existe .venv
 py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-En macOS o Linux, si Python 3.14 está instalado:
+macOS/Linux:
 
 ```bash
+# Crear únicamente si no existe .venv
 python3.14 -m venv .venv
 ./.venv/bin/python -m pip install -r backend/requirements.txt
 ./.venv/bin/python -m pip check
 ```
 
-En VS Code, seleccionar el intérprete Python del entorno `.venv`. Si una dependencia fijada no dispone de una distribución compatible con el sistema operativo, comunicarlo al equipo antes de cambiar sus versiones.
+Si el entorno ya funciona y las dependencias no cambiaron, no es necesario recrearlo. Seleccionar el intérprete de `.venv` en VS Code. Comunicar incompatibilidades de versiones antes de cambiar las dependencias compartidas.
 
 ## 4. Configuración privada
 
-Si no existe un archivo `.env`, copiar `.env.example` a `.env`. Si ya existe, revisar sus variables sin sobrescribir las credenciales locales.
-
-Variables requeridas:
+Copiar `.env.example` a `.env` únicamente si no existe. Conservar las credenciales y el puerto local que ya funcionan.
 
 ```dotenv
 POSTGRES_DB=unibite_db
@@ -55,95 +56,108 @@ POSTGRES_HOST=127.0.0.1
 DJANGO_SECRET_KEY=reemplazar_por_una_clave_propia
 ```
 
-Sustituir los valores de ejemplo únicamente en `.env`. El puerto 5433 es el valor predeterminado del repositorio; el entorno local de Erick utiliza 5434. Si un contenedor existente usa otro puerto, conservar ese puerto. En un contenedor ya inicializado, usar la contraseña real de PostgreSQL; modificar `.env` no cambia por sí solo la contraseña del servidor.
-
-Generar una clave secreta individual, sin imprimirla, desde PowerShell:
+El puerto predeterminado es 5433; el equipo inicial utiliza 5434. La contraseña debe corresponder al servidor PostgreSQL ya inicializado; editar `.env` no cambia por sí solo la contraseña del servidor. Generar una clave propia únicamente si aún no se dispone de ella (no rotar una clave funcional innecesariamente):
 
 ```powershell
 .\.venv\Scripts\python.exe -c "import secrets; from dotenv import set_key; set_key('.env', 'DJANGO_SECRET_KEY', secrets.token_urlsafe(48))"
 ```
 
-En macOS/Linux, sustituir `.\.venv\Scripts\python.exe` por `./.venv/bin/python`.
+En macOS/Linux, usar `./.venv/bin/python`. Nunca subir `.env`, contraseñas ni claves a GitHub.
 
-Nunca subir `.env`, `.venv`, contraseñas ni claves secretas a GitHub.
+## 5. PostgreSQL: elegir instalación o actualización
 
-## 5. Preparar PostgreSQL 18
-
-Iniciar Docker Desktop. Consultar los contenedores existentes:
+Iniciar Docker Desktop. Desde VS Code, verificar el contenedor:
 
 ```text
-docker ps -a
-```
-
-Para una instalación nueva, con `.env` configurado y el puerto libre, ejecutar desde la raíz:
-
-```text
-docker compose up -d db
 docker compose ps
 ```
 
-Si ya existe un contenedor funcional de UniBite, no es necesario recrearlo. No eliminar volúmenes ni bases de datos anteriores. Conectar pgAdmin al host y puerto configurados en `.env`, utilizando el usuario y la contraseña locales.
+Si el servicio está detenido, ejecutar `docker compose up -d db`. No recrear innecesariamente un contenedor funcional ni eliminar sus volúmenes. Conectar pgAdmin al host y puerto indicados en `.env`.
 
-En una base vacía, instalar los scripts de `database/v2/` siguiendo su README, en orden del 01 al 08. Docker puede haber creado automáticamente la base `unibite_db`; comprobar su contenido antes de instalar. Si contiene tablas o datos anteriores, realizar un respaldo y utilizar una base vacía independiente, coordinando su nombre en `.env`. No repetir los scripts de estructura o datos iniciales sobre una base ya instalada. No aplicar el script incremental 10 a esta versión consolidada.
-
-| Archivo | Contenido |
-|---|---|
-| `01_estructura_unibite.sql` | Estructura de 36 tablas |
-| `02_datos_iniciales.sql` | Datos iniciales y ficticios |
-| `03_funciones.sql` | Funciones |
-| `04_vistas.sql` | Vistas |
-| `05_cursores.sql` | Cursores |
-| `06_triggers.sql` | Triggers |
-| `07_procedimientos.sql` | Procedimientos |
-| `08_pruebas.sql` | Suite de 58 pruebas |
-
-Ejecutar los archivos completos, uno a uno, revisando los mensajes. Si hay un error, detenerse y comunicarlo al equipo.
-
-Comprobar las tablas:
+En pgAdmin, abrir Query Tool sobre la base local que utilizará Django. Comprobar:
 
 ```sql
+SELECT current_database(), current_user;
 SELECT COUNT(*) AS total_tablas
 FROM information_schema.tables
-WHERE table_schema = 'unibite'
-  AND table_type = 'BASE TABLE';
+WHERE table_schema='unibite' AND table_type='BASE TABLE';
+SELECT COUNT(*) AS total_fk
+FROM pg_constraint f JOIN pg_class c ON c.oid=f.conrelid
+JOIN pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname='unibite' AND f.contype='f';
 ```
 
-Resultado esperado: 36. Tras ejecutar el script 08, en la misma sesión de Query Tool:
+### A. Ya tiene la V2 de 36 tablas y 49 FK
+
+Respaldar la base local. En pgAdmin, abrir el archivo `database/v2/11_configuracion_landing.sql` con el icono de carpeta de Query Tool (o copiar todo el SQL desde VS Code). Ejecutar el archivo completo con F5. No ejecutar 01 o 02 sobre esa base. Comprobar los nuevos recuentos y la fila inicial. El incremental es de una sola aplicación.
+
+### B. Ya tiene 37 tablas y 50 FK
+
+No ejecutar 01, 02 ni 11. Comprobar los recuentos y el registro de landing. Continuar con Django.
+
+### C. Instalación nueva en una base vacía
+
+Utilizar los SQL consolidados de `database/v2/`, en este orden. No aplicar el incremental 11 al finalizar.
+
+| Orden | Archivo | Contenido |
+|---|---|---|
+| 1 | `01_estructura_unibite.sql` | 37 tablas, 50 FK |
+| 2 | `02_datos_iniciales.sql` | Catálogos, datos demo y configuración inicial |
+| 3 | `03_funciones.sql` | Funciones |
+| 4 | `04_vistas.sql` | Vistas |
+| 5 | `05_cursores.sql` | Cursores |
+| 6 | `06_triggers.sql` | Triggers |
+| 7 | `07_procedimientos.sql` | Procedimientos |
+| 8 | `08_pruebas.sql` | 63 casos SQL |
+
+Ejecutar cada archivo completo, uno a uno, en pgAdmin. Si hay un error, detenerse y revisar el detalle. Si una instalación contiene 34 tablas u otra versión, coordinar con el equipo: el incremental 11 está destinado únicamente a la V2 de 36 tablas.
+
+### Comprobaciones de la base actualizada
+
+Los recuentos anteriores deben devolver 37 tablas y 50 FK. Verificar además:
 
 ```sql
-SELECT resultado, COUNT(*) AS cantidad
-FROM pg_temp.resultados_pruebas_unibite
-GROUP BY resultado;
+SELECT * FROM unibite.configuracion_landing WHERE id_configuracion_landing=1;
 ```
 
-Resultado esperado: OK, 58; sin otros estados. Los datos son ficticios y no constituyen cuentas de autenticación real.
+Se espera una fila con el contenido inicial (o vigente). Ejecutar 08 solo sobre una base de desarrollo con datos demo originales compatibles, nunca con datos reales. Las secuencias de identidad pueden avanzar aunque los cambios de los casos se reviertan. Después de ejecutar 08, consultar en la misma sesión de Query Tool:
 
-## 6. Comprobar Django
+```sql
+SELECT COUNT(*) AS total_pruebas,
+       COUNT(*) FILTER (WHERE resultado='OK') AS aprobadas,
+       COUNT(*) FILTER (WHERE resultado='ERROR') AS errores
+FROM pg_temp.resultados_pruebas_unibite;
+```
 
-En Windows:
+Resultado esperado: 63, 63, 0. Si hay errores, revisar `detalle` y comunicarlo al equipo. No volver a ejecutar la carga inicial para corregirlos. Los 58 elementos programables no deben confundirse con los 63 casos de prueba. Más información en [Base de datos V2](../database/v2/README.md).
+
+## 6. Comprobar Django y ORM
+
+En la terminal de VS Code (PowerShell), desde la raíz:
 
 ```powershell
 .\.venv\Scripts\python.exe backend/manage.py check
 .\.venv\Scripts\python.exe backend/manage.py shell -c "from django.db import connection; c=connection.cursor(); c.execute('SELECT current_database(), current_user, current_schema()'); print(c.fetchone()); c.close()"
+.\.venv\Scripts\python.exe backend/manage.py shell -c "from django.apps import apps; print(sum(len(list(a.get_models())) for a in apps.get_app_configs() if a.name.startswith('apps.')))"
+.\.venv\Scripts\python.exe backend/manage.py shell -c "from apps.landing.models import ConfiguracionLanding; print(ConfiguracionLanding.objects.get(pk=1).titulo_principal)"
 ```
 
-En macOS/Linux, usar `./.venv/bin/python` en ambos comandos.
+En macOS/Linux, sustituir la ruta al intérprete por `./.venv/bin/python`. Resultados esperados: check sin incidencias, conexión a la base configurada y esquema `unibite`, 37 modelos propios y título `Un buen antojo empieza cerca.` o el título vigente. Django puede anunciar más objetos importados en shell debido a sus aplicaciones internas; el conteo específico es el de 37.
 
-Para la configuración estándar, se espera `System check identified no issues (0 silenced).` y `('unibite_db', 'unibite_user', 'unibite')`. Si se usa una base local con otro nombre, el primer valor de la tupla será distinto.
+## 7. Backend modular y alcance de esta etapa
 
-## 7. Archivos de modelos y alcance de esta etapa
+- `backend/apps/`: usuarios, emprendimientos, productos, publicaciones, pedidos, notificaciones, auditoria, resenas, legal y landing; diez aplicaciones registradas en `backend/config/settings.py`.
+- `backend/apps/infraestructura_bd/`: paquete auxiliar no registrado como aplicación Django.
+- Los modelos activos están en `backend/apps/<modulo>/models.py`. Conservan `managed=False` y referencias entre aplicaciones por nombre de app y clase.
+- Los archivos `backend/modelos_inspeccion.py` y `backend/modelos_unibite_revisados.py` quedan como referencia. No registrarlos o importarlos como modelos activos adicionales.
+- Los archivos de servicios, serializers, views, permisos, rutas y pruebas están preparados como estructura base. Todavía falta desarrollar la lógica e integrar las API.
 
-- `backend/modelos_inspeccion.py`: salida original de `inspectdb`, conservada como referencia.
-- `backend/modelos_unibite_revisados.py`: borrador revisado de los 36 modelos, que corrige dos relaciones y representa defaults y restricciones específicas. Todavía no está registrado como aplicación Django ni validado en ejecución como ORM.
-- `backend/config/` y `backend/manage.py`: proyecto Django base y configuración de acceso a PostgreSQL.
-- `database/v2/`: scripts consolidados, fuente de referencia para el esquema físico.
-
-No ejecutar `makemigrations` ni `migrate` todavía. No crear aplicaciones Django independientes ni duplicar modelos antes de acordar la distribución de módulos, autenticación y estrategia de migraciones. No cambiar las 36 tablas ni sus cardinalidades por iniciativa individual.
+No volver a ejecutar el organizador si `backend/apps/` ya existe. No ejecutar `makemigrations` ni `migrate` hasta definir conjuntamente la estrategia de integración y autenticación. No modificar el esquema ni duplicar modelos por iniciativa individual. Consultar el [README del backend](../backend/README.md).
 
 ## 8. Trabajo en equipo
 
-Cuando el proyecto base esté integrado en `main` y cada integrante haya comprobado su entorno local, crear una rama por funcionalidad asignada desde `main` actualizada. Realizar commits pequeños, publicar la rama y abrir un Pull Request para revisión. No programar directamente en `main`.
+Después de revisar e integrar la rama de actualización, cada integrante actualiza `main`, comprueba su base local y ejecuta los comandos de verificación. Crear ramas por funcionalidad desde la versión actualizada; realizar commits pequeños, pruebas y Pull Requests revisados. No subir `.env`, `.venv`, `__pycache__`, contraseñas, respaldos privados ni datos personales reales.
 
-Cada integrante mantiene su propia base de datos local. GitHub comparte código, scripts, documentación y dependencias, no las contraseñas ni los datos locales.
+El entorno se considera reproducido cuando PostgreSQL está activo, existen 37 tablas y 50 FK, se verifica la configuración inicial, `pip check` y Django no presentan problemas, se registran 37 modelos y el ORM consulta la landing. Para datos demo, confirmar también 63 OK y 0 errores. No equivale a una aplicación terminada ni a una certificación de seguridad.
 
-La preparación inicial se considera reproducida cuando Docker funciona, las 36 tablas están instaladas, las 58 pruebas SQL aprueban, `pip check` no informa conflictos y Django se conecta al esquema `unibite`. Esto no equivale a haber terminado la aplicación ni sus pruebas de integración.
+Para detener PostgreSQL cuando no se use: `docker compose stop db`. No ejecutar `docker compose down -v`.

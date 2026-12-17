@@ -1,15 +1,18 @@
-# UniBite — Cardinalidades del modelo propuesto (36 tablas)
+# UniBite — Cardinalidades del modelo actualizado (37 tablas)
 
-Base: `01_estructura_unibite.sql` del ZIP original entregado por el equipo. Las modificaciones de la V2 ya están integradas en `01`, `04` y `06`. Las 49 FK y sus cardinalidades físicas se contrastaron con el DDL consolidado. No cambia el modelo académico histórico. La lista describe claves foráneas, no todas las restricciones de negocio. Las cardinalidades se deducen de NULL/NOT NULL y UNIQUE/PK de las FK.
+**Actualización: 16 de diciembre de 2026.** Base: DDL consolidado `01_estructura_unibite.sql` y actualización incremental `11_configuracion_landing.sql`. Se mantienen las 49 FK del modelo anterior y se incorpora una FK de configuración de landing, para un total de 50. Las relaciones describen el modelo físico; las reglas comerciales adicionales pueden restringir sus cardinalidades efectivas.
 
-**Lectura:** A (x) — (y) B significa que cada fila B tiene x filas A, y cada fila A tiene y filas B. `0..N` permite cero o muchas. `1` significa exactamente una.
+**Lectura:** A (x) — (y) B significa que cada fila B tiene x filas A, y cada fila A tiene y filas B. `0..N` permite cero o muchas, `0..1` permite cero o una y `1` significa exactamente una.
 
 ## Cambios definidos
 
-- `carreras (0..1) — (0..N) personas`: la FK original ya admite NULL. Si el tipo es Estudiante, el mínimo efectivo del lado carrera es 1. Para docentes, administrativos y externos se permite NULL.
+- `carreras (0..1) — (0..N) personas`: la FK admite NULL. Si el tipo es Estudiante, el mínimo efectivo del lado carrera es 1. Para docentes, administrativos y externos se permite NULL.
 - `usuarios (1) — (0..N) registros_legales`: cada evento identifica exactamente un usuario.
-- `documentos_legales (1) — (0..N) registros_legales`: cada evento identifica exactamente una versión de un documento.
-- No cambia ninguna otra FK original. No se añade horario semanal de negocio. Repetir una venta significa insertar una nueva publicación, no reabrir un registro histórico.
+- `documentos_legales (1) — (0..N) registros_legales`: cada evento identifica exactamente una versión.
+- `usuarios (0..1) — (0..1) configuracion_landing`: cada configuración referencia opcionalmente al último editor; existe como máximo una configuración global (PK fija 1). La cardinalidad máxima del lado configuración se deriva de esa restricción global, no de un UNIQUE en la FK. El registro inicial no identifica a un administrador.
+- No cambia ninguna de las 49 FK anteriores. No se añade horario semanal de negocio. Repetir una venta significa insertar una nueva publicación, no reabrir un registro histórico.
+
+## Diagrama resumido de relaciones principales
 
 ```mermaid
 erDiagram
@@ -25,7 +28,10 @@ erDiagram
     VARIANTES_PRODUCTO |o--o{ DETALLE_PUBLICACION : habilita
     USUARIOS ||--o{ REGISTROS_LEGALES : realiza
     DOCUMENTOS_LEGALES ||--o{ REGISTROS_LEGALES : version
+    USUARIOS |o--o| CONFIGURACION_LANDING : actualiza
 ```
+
+El diagrama anterior es un resumen, no sustituye el DER completo.
 
 ## Relaciones físicas: inventario
 
@@ -80,6 +86,9 @@ erDiagram
 | pedidos | resenas_productos.id_pedido | 1 | 0..1 |
 | usuarios | registros_legales.id_usuario | 1 | 0..N |
 | documentos_legales | registros_legales.id_documento_legal | 1 | 0..N |
+| usuarios | configuracion_landing.id_usuario | 0..1 | 0..1 |
+
+**Total: 50 claves foráneas.**
 
 ## Reglas adicionales que no aparecen en una cardinalidad física
 
@@ -93,6 +102,15 @@ erDiagram
 - Cada finalidad de consentimiento tiene un código propio; cada versión tiene un ID. El contenido y la identidad se conservan en el flujo ordinario; las políticas de conservación y supresión se definen antes del despliegue.
 - Se conserva la modalidad Flexible/Estricta original. Flexible puede admitir pedidos al superar el límite referencial; ESTRICTA se oculta cuando se agota. Si el equipo decide ocultar ambas, debe revisar las funciones/vistas y sus pruebas conjuntamente.
 
+### Configuración de landing
+
+- La configuración global admite como máximo una fila, con PK igual a 1. La carga inicial garantiza una fila al instalar; la restricción no impide su eliminación posterior.
+- Título principal y descripción obligatorios y no vacíos.
+- Un anuncio visible debe tener contenido no vacío.
+- El backend deberá permitir lectura pública del contenido autorizado sin iniciar sesión, pero únicamente administradores autorizados podrán modificarlo.
+- El backend debe obtener el usuario responsable de la autenticación y actualizar la fecha de modificación. El editor inicial puede ser NULL.
+- Las reglas de acceso y actualización de metadatos siguen pendientes de implementación en la API.
+
 ## Uso y limitaciones
 
-El ZIP consolidado crea 36 tablas directamente mediante 01; las vistas adicionales se integran en 04 y los triggers en 06. Ejecutar 01–08 en una base nueva de desarrollo (08 requiere datos demo de 02). No ejecutar el script incremental después de instalar V2 ni modificar los scripts históricos. El entorno de elaboración no dispone de un servidor PostgreSQL; falta ejecutar las pruebas originales y las ocho nuevas en Docker. No se han insertado textos legales definitivos ni fabricado aceptaciones. La integración con las migraciones de Django sigue pendiente. Django Admin no forma parte del alcance acordado.
+Para una base vacía, ejecutar los archivos consolidados 01–08; para una V2 de 36 tablas y 49 FK, utilizar el incremental 11 una sola vez. No repetir 11 en la base actualizada ni modificar los scripts históricos. El archivo 08 requiere datos demo compatibles. Se confirmaron 37 tablas y 50 FK en la base local mediante consultas de catálogo. El DER completo se actualizará por separado. No se han incorporado documentos legales definitivos ni aceptaciones ficticias permanentes. Django Admin no forma parte del alcance acordado; las migraciones de creación siguen pendientes de definición.

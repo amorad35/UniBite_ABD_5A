@@ -530,3 +530,19 @@ class VariantesProducto(models.Model):
         managed = False
         db_table = 'variantes_producto'
         unique_together = (('id_producto', 'nombre_variante_producto'),)
+
+
+class ConfiguracionLanding(models.Model):
+    id_configuracion_landing = models.BigIntegerField(primary_key=True, db_default=1)
+    titulo_principal = models.CharField(max_length=150)
+    subtitulo_principal = models.CharField(max_length=150, blank=True, null=True)
+    descripcion = models.TextField()
+    anuncio = models.TextField(blank=True, null=True)
+    mostrar_anuncio = models.BooleanField(db_default=False)
+    correo_contacto = models.CharField(max_length=254, blank=True, null=True)
+    id_usuario = models.ForeignKey('Usuarios', models.DO_NOTHING, db_column='id_usuario', blank=True, null=True)
+    fecha_actualizacion = models.DateTimeField(db_default=TransactionNow())
+
+    class Meta:
+        managed = False
+        db_table = 'configuracion_landing'

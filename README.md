@@ -1,12 +1,13 @@
 # UniBite — Administración de Bases de Datos, 5.º A
 
 **UTEQ · Ingeniería de Software · Grupo 5**
+**Actualización del 16 de diciembre de 2026**
 
-UniBite es una plataforma web en desarrollo para que estudiantes universitarios descubran y soliciten alimentos publicados por otros estudiantes emprendedores.
+UniBite es una plataforma web en desarrollo para que estudiantes universitarios descubran y soliciten alimentos publicados por emprendimientos de su comunidad.
 
 ## Arquitectura y tecnologías
 
-Arquitectura cliente-servidor organizada en capas: frontend, backend y base de datos. El frontend se comunica con el backend mediante una API REST con JSON; no accede directamente a PostgreSQL.
+Arquitectura cliente-servidor por capas. El frontend consume una API REST con JSON; no accede directamente a PostgreSQL.
 
 | Componente | Tecnología |
 |---|---|
@@ -17,53 +18,59 @@ Arquitectura cliente-servidor organizada en capas: frontend, backend y base de d
 | Entorno local | Docker Compose y pgAdmin 4 |
 | Control de versiones | Git y GitHub |
 
-Las versiones de las dependencias Python están registradas en `backend/requirements.txt`. No se utilizará Django Admin. Las interfaces administrativas serán propias del proyecto. La tecnología definitiva del frontend no se ratifica en este README; se conserva el frontend anterior como referencia reutilizable.
+Las dependencias se encuentran en `backend/requirements.txt`. No se utilizará Django Admin: las interfaces administrativas serán propias. El frontend anterior permanece como referencia; el prototipo V2.3 en HTML, CSS y JavaScript es un insumo para la integración futura, que todavía no se considera realizada.
 
 ## Organización
 
-- `frontend/`: interfaces web, vistas, componentes y comunicación con la API.
-- `backend/`: proyecto Django, configuración, dependencias y modelos de referencia. El código C# anterior permanece durante la transición, pero no constituye el backend vigente.
-- `database/`: scripts SQL, migraciones y datos de prueba. `database/v2/` contiene la versión consolidada; `database/actividad_s5_s7/` conserva el trabajo académico anterior.
-- `docs/`: requisitos, diagramas, pruebas, evidencias, entregas y documentación del equipo.
-- `infra/`: archivos complementarios de infraestructura y Docker.
-- `tests/`: pruebas generales y de integración.
-- `scripts/`: tareas auxiliares del equipo.
-- `compose.yaml`: entorno local de PostgreSQL.
-- `.env.example`: plantilla de configuración sin credenciales reales.
+- `backend/config/`: configuración y rutas principales de Django.
+- `backend/apps/`: diez aplicaciones Django por dominio y un paquete de utilidades de infraestructura de base de datos. Los modelos activos se encuentran en los `models.py` de cada aplicación.
+- `backend/modelos_inspeccion.py` y `backend/modelos_unibite_revisados.py`: referencias de inspección y revisión; no registrar como modelos activos adicionales.
+- `backend/src/`: código C# anterior conservado como referencia histórica; no es el backend activo.
+- `frontend/`: interfaces y futura comunicación con la API.
+- `database/v2/`: esquema consolidado vigente, datos demo, elementos programables y pruebas SQL.
+- `database/actividad_s5_s7/`: evidencia académica histórica, que no debe modificarse para esta actualización.
+- `docs/`: requisitos, diseño, evidencias y guía del entorno.
+- `infra/`, `scripts/`, `tests/`: infraestructura, herramientas auxiliares y pruebas generales.
+- `compose.yaml`, `.env.example`: contenedor PostgreSQL y plantilla de variables privadas.
 
-## Estado al 15 de diciembre de 2026
+## Estado al 16 de diciembre de 2026
 
-- Base de datos V2 instalada localmente: 36 tablas, 49 relaciones mediante claves foráneas documentadas y 58 elementos programables conforme al inventario académico.
-- Suite SQL local ejecutada: 58 pruebas OK y 0 errores registrados.
-- Entorno virtual Python, dependencias y proyecto Django base configurados. Conexión real a PostgreSQL y comprobación inicial de Django verificadas en el equipo de preparación.
-- Modelos ORM generados mediante `inspectdb` y revisados; todavía no registrados como modelos activos ni probados en ejecución como ORM.
-- Pendientes: reproducir el entorno en los equipos de los integrantes, acordar la distribución de módulos, integración ORM, estrategia de migraciones, API, autenticación, interfaces y pruebas de la aplicación Python.
+En el equipo de preparación y en la rama `landing-configurable` se ha comprobado:
 
-Supabase se conserva únicamente como referencia de las actividades académicas previas. El desarrollo definitivo utiliza PostgreSQL directamente.
+- 37 tablas físicas y 50 claves foráneas en `unibite_db`, esquema `unibite`.
+- Una fila inicial de `configuracion_landing`, destinada a contenidos públicos editables desde el futuro panel administrativo.
+- Se conservan los 58 elementos programables del inventario académico V2 (10 funciones, 13 vistas, 10 rutinas de cursores, 15 triggers y 10 procedimientos).
+- La suite ampliada devolvió 63 filas de resultados en pgAdmin. La aprobación de las 63 requiere confirmar el resumen de estados; no se da por comprobado el total de errores con la captura disponible.
+- Django registra 37 modelos propios en diez aplicaciones. `manage.py check` no reportó problemas y la lectura ORM de la configuración de la landing devolvió `Un buen antojo empieza cerca.`
 
-## Instalación local
+Pendientes: revisión de los cambios y Pull Request, reproducción de la instalación por el grupo, actualización del DER, definición de autenticación y autorización, API, integración de frontend y pruebas de aplicación. La existencia de los modelos no implica que los módulos estén programados. La landing todavía no es configurable desde una interfaz funcional.
 
-Seguir la guía completa: [Preparación del entorno de desarrollo](docs/ENTORNO_DESARROLLO.md). Incluye instrucciones para Windows, macOS y Linux, instalación de dependencias, variables privadas, carga de SQL y comprobaciones.
+Supabase se conserva como referencia de las actividades académicas anteriores. El desarrollo vigente utiliza PostgreSQL directamente.
 
-El archivo `compose.yaml` inicia únicamente PostgreSQL 18. Para una instalación nueva, configurar primero `.env` a partir de `.env.example` y ejecutar `docker compose up -d db`. Si ya existe un contenedor de UniBite, comprobar su estado y configuración antes de recrearlo. El puerto predeterminado es 5433; se puede configurar otro puerto libre (5434 en el equipo de preparación). Cada integrante mantiene su propia base de datos local.
+## Instalación y actualización local
 
-Instalar `database/v2/01_estructura_unibite.sql` a `08_pruebas.sql` en orden, sobre una base inicialmente vacía, siguiendo [el README de la base de datos](database/v2/README.md). No aplicar el script incremental 10 sobre esta versión consolidada ni volver a cargar estructura o datos iniciales sobre una instalación existente. No ejecutar `makemigrations` ni `migrate` hasta acordar la estrategia de integración.
+Consultar la [guía de entorno](docs/ENTORNO_DESARROLLO.md) y el [README de la base de datos](database/v2/README.md).
 
-Para detener el contenedor, usar `docker compose stop db`. No eliminar volúmenes ni ejecutar `docker compose down -v`, porque podría perderse la información local.
+- **Base vacía:** ejecutar los SQL consolidados 01–08 en orden. No ejecutar después el incremental 11.
+- **Base V2 de 36 tablas y 49 FK:** respaldar los datos y ejecutar una sola vez `database/v2/11_configuracion_landing.sql`. No repetir 01 ni 02. Ejecutar 08 únicamente sobre datos demo compatibles.
+- **Base ya actualizada a 37 tablas y 50 FK:** no repetir 01, 02 ni 11; verificar estructura y conexión.
+- **Base antigua de 34 tablas u otra estructura:** no aplicar 11 directamente. Coordinar una actualización compatible con el responsable de BD.
+
+El puerto predeterminado de PostgreSQL es 5433; el equipo de preparación utiliza 5434. Conservar la configuración local funcional. Docker no ejecuta los SQL automáticamente. No ejecutar `makemigrations` ni `migrate` hasta definir la estrategia de migraciones y autenticación. No eliminar volúmenes con `docker compose down -v`.
 
 ## Trabajo en equipo
 
-1. Integrar la rama de preparación `feature/base-python-v2` a `main` mediante un Pull Request revisado.
-2. Actualizar `main` y reproducir el entorno en cada computadora siguiendo la guía.
-3. Crear ramas por funcionalidad asignada desde `main` actualizada.
-4. Realizar commits, publicar los cambios y abrir Pull Requests para revisión.
+1. Revisar e integrar `landing-configurable` a `main` mediante Pull Request; no darlo por fusionado antes de comprobarlo.
+2. Actualizar `main` y reproducir el entorno local según la guía.
+3. Crear ramas por funcionalidad desde `main` actualizada y acordar los contratos API y cambios de BD.
+4. Hacer commits pequeños, pruebas positivas y negativas, publicar los cambios y abrir Pull Requests revisados.
 
-No trabajar directamente en `main`. No subir `.env`, `.venv/`, contraseñas, tokens, respaldos privados ni datos personales reales. Compartir código, scripts, dependencias y documentación, no las bases locales.
+No trabajar directamente en `main`. No subir `.env`, `.venv/`, `__pycache__/`, contraseñas, tokens, respaldos privados o datos personales reales. Cada compañero conserva su propia base local. Git comparte código y documentación, no los datos del contenedor.
 
 ## Documentación
 
-- [Guía de entorno de desarrollo](docs/ENTORNO_DESARROLLO.md).
-- [Backend](backend/README.md).
-- [Base de datos V2](database/v2/README.md).
-- [Cardinalidades V2](database/v2/Cardinalidades.md).
-- Documentación inicial: `docs/02-requisitos/alcance.md` y `docs/02-requisitos/reglas-negocio.md`. Para decisiones vigentes, consultar la especificación integral V2 acordada por el equipo y el SQL consolidado; los documentos iniciales pueden contener decisiones superadas.
+- [Guía de entorno](docs/ENTORNO_DESARROLLO.md).
+- [Backend modular](backend/README.md).
+- [Base de datos](database/README.md) y [SQL V2](database/v2/README.md).
+- [Cardinalidades](database/v2/Cardinalidades.md) y [verificación](database/v2/Verificacion.md).
+- Los documentos iniciales `docs/02-requisitos/alcance.md` y `docs/02-requisitos/reglas-negocio.md` pueden contener decisiones históricas; consultar la especificación integral V2 y los cambios acordados posteriormente.
