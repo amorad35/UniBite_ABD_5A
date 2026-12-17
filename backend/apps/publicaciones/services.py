@@ -1,1 +1,147 @@
-"""Logica de negocio pendiente."""
+"""Catálogo público de solo lectura; esquema UniBite V2 (37 tablas)."""
+from django.db import connection
+
+
+def filas(sql, params=()):
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params)
+        cols = [c[0] for c in cursor.description]
+        return [dict(zip(cols, row)) for row in cursor.fetchall()]
+
+
+def inicio_publico():
+    return {
+        'categorias': filas('SELECT id_categoria, nombre_categoria FROM unibite.categorias WHERE estado_categoria ORDER BY nombre_categoria'),
+        'lugares': filas('SELECT id_lugar_entrega, nombre_lugar_entrega FROM unibite.lugares_entrega WHERE estado_lugar_entrega ORDER BY nombre_lugar_entrega'),
+        'emprendimientos': filas('SELECT id_negocio, nombre_negocio FROM unibite.vw_emprendimientos_activos ORDER BY nombre_negocio'),
+        'carreras': filas('SELECT id_carrera, nombre_carrera FROM unibite.carreras WHERE estado_carrera ORDER BY nombre_carrera'),
+    }
+
+
+BASE = '''
+    FROM unibite.vw_publicaciones_disponibles v
+    JOIN unibite.vw_productos_por_categoria p USING (id_producto)
+    JOIN unibite.publicaciones pub USING (id_publicacion)
+    JOIN unibite.negocios n ON n.id_negocio = v.id_negocio
+    JOIN unibite.usuarios u ON u.id_usuario = n.id_usuario
+    JOIN unibite.personas per ON per.id_persona = u.id_persona
+'''
+CAMPOS = '''v.*, p.id_categoria, p.nombre_categoria, p.descripcion_producto,
+    pub.descripcion_publicacion, pub.fecha_limite_resolucion_publicacion,
+    (SELECT i.ruta_imagen_producto FROM unibite.imagenes_productos i
+     WHERE i.id_producto = v.id_producto AND i.estado_imagen_producto
+     ORDER BY i.principal_imagen_producto DESC, i.orden_imagen_producto, i.id_imagen_producto LIMIT 1) AS imagen'''
+ORDENES = {
+    'relevancia': 'v.fecha_limite_solicitud_publicacion ASC',
+    'pronto': 'v.fecha_limite_solicitud_publicacion ASC',
+    'precio': 'v.precio_desde ASC NULLS LAST',
+    'precio_desc': 'v.precio_desde DESC NULLS LAST',
+    'nuevo': 'pub.fecha_creacion_publicacion DESC',
+    'vendidos': 'unibite.fn_calcular_unidades_vendidas(v.id_producto) DESC NULLS LAST',
+}
+
+
+def listar_publicaciones(filtros):
+    condiciones, params = [], []
+    if filtros.get('q'):
+        condiciones.append("strpos(lower(concat_ws(' ', v.titulo_publicacion, v.nombre_producto, v.nombre_negocio, p.nombre_categoria, p.descripcion_producto)), lower(%s)) > 0")
+        params.append(filtros['q'])
+    for key, col in [('categoria', 'p.id_categoria'), ('negocio', 'v.id_negocio'), ('carrera', 'per.id_carrera'), ('lugar', 'v.nombre_lugar_entrega')]:
+        if filtros.get(key):
+            condiciones.append(col + ' = %s')
+            params.append(filtros[key])
+    where = (' WHERE ' + ' AND '.join(condiciones)) if condiciones else ''
+    total = filas('SELECT count(*) AS total ' + BASE + where, params)[0]['total']
+    pagina, tam = filtros['pagina'], filtros['tam']
+    orden = ORDENES[filtros['orden']]
+    resultados = filas('SELECT ' + CAMPOS + BASE + where + ' ORDER BY ' + orden + ', v.id_publicacion LIMIT %s OFFSET %s', [*params, tam, (pagina - 1) * tam])
+    return {'total': total, 'pagina': pagina, 'paginas': (total + tam - 1) // tam, 'resultados': resultados}
+
+
+def detalle_publicacion(id_publicacion):
+    registros = filas('SELECT ' + CAMPOS + BASE + ' WHERE v.id_publicacion = %s', [id_publicacion])
+    if not registros:
+        return None
+    p = registros[0]
+    p['imagenes'] = [r['ruta_imagen_producto'] for r in filas('''SELECT ruta_imagen_producto FROM unibite.imagenes_productos WHERE id_producto=%s AND estado_imagen_producto ORDER BY principal_imagen_producto DESC, orden_imagen_producto, id_imagen_producto''', [p['id_producto']])]
+    p['opciones'] = filas('''SELECT d.id_detalle_publicacion,
+        COALESCE(v.nombre_variante_producto, %s) AS nombre,
+        d.precio_detalle_publicacion AS precio
+        FROM unibite.detalle_publicacion d
+        LEFT JOIN unibite.variantes_producto v ON v.id_variante_producto = d.id_variante_producto
+        WHERE d.id_publicacion = %s AND d.estado_detalle_publicacion
+        ORDER BY d.id_detalle_publicacion''', [p['nombre_producto'], id_publicacion])
+    p['modalidades_pago'] = filas('''SELECT m.nombre_modalidad_pago
+        FROM unibite.negocios_modalidades_pago nm
+        JOIN unibite.modalidades_pago m USING (id_modalidad_pago)
+        WHERE nm.id_negocio = %s AND nm.estado_negocio_modalidad_pago AND m.estado_modalidad_pago
+        ORDER BY m.nombre_modalidad_pago''', [p['id_negocio']])
+    return p
+
+
+# Gestión del emprendedor. Conserva las consultas públicas anteriores.
+from django.db import transaction, IntegrityError
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+from apps.productos.services import negocio_aprobado
+from apps.productos.models import Productos, VariantesProducto, Categorias
+from .models import Publicaciones, DetallePublicacion, LugaresEntrega, TiposDisponibilidad
+
+
+def publicaciones_propias(usuario):
+    negocio = negocio_aprobado(usuario)
+    return {
+        'negocio': negocio.nombre_negocio,
+        'productos': list(Productos.objects.filter(id_negocio=negocio, estado_producto=True,
+            id_categoria__estado_categoria=True).order_by('nombre_producto').values('id_producto', 'nombre_producto', 'precio_producto')),
+        'lugares': list(LugaresEntrega.objects.filter(estado_lugar_entrega=True).order_by('nombre_lugar_entrega').values('id_lugar_entrega','nombre_lugar_entrega')),
+        'tipos_disponibilidad': list(TiposDisponibilidad.objects.filter(estado_tipo_disponibilidad=True).order_by('permite_exceder_tipo_disponibilidad').values('id_tipo_disponibilidad','nombre_tipo_disponibilidad','descripcion_tipo_disponibilidad')),
+        'resultados': filas('''SELECT p.id_publicacion, p.titulo_publicacion, pr.nombre_producto,
+            l.nombre_lugar_entrega, t.nombre_tipo_disponibilidad, p.estado_publicacion,
+            p.cantidad_limite_publicacion, p.fecha_limite_solicitud_publicacion,
+            unibite.fn_calcular_stock_disponible(p.id_publicacion) AS disponibles,
+            unibite.fn_validar_horario_pedido(p.id_publicacion) AS recibe_solicitudes
+            FROM unibite.publicaciones p JOIN unibite.productos pr USING(id_producto)
+            JOIN unibite.lugares_entrega l USING(id_lugar_entrega)
+            JOIN unibite.tipos_disponibilidad t USING(id_tipo_disponibilidad)
+            WHERE pr.id_negocio=%s ORDER BY p.id_publicacion DESC''', [negocio.pk]),
+    }
+
+
+@transaction.atomic
+def crear_publicacion(usuario, datos):
+    negocio = negocio_aprobado(usuario, bloquear=True)
+    producto = Productos.objects.select_for_update().filter(pk=datos['id_producto'], id_negocio=negocio, estado_producto=True).first()
+    if producto is None:
+        raise ValidationError({'id_producto': 'Selecciona un producto activo de tu negocio.'})
+    if not Categorias.objects.select_for_update().filter(pk=producto.id_categoria_id, estado_categoria=True).exists():
+        raise ValidationError({'id_producto': 'La categoría del producto está inactiva.'})
+    lugar = LugaresEntrega.objects.select_for_update().filter(pk=datos['id_lugar_entrega'], estado_lugar_entrega=True).first()
+    tipo = TiposDisponibilidad.objects.select_for_update().filter(pk=datos['id_tipo_disponibilidad'], estado_tipo_disponibilidad=True).first()
+    if lugar is None:
+        raise ValidationError({'id_lugar_entrega': 'Selecciona un punto de entrega activo.'})
+    if tipo is None:
+        raise ValidationError({'id_tipo_disponibilidad': 'Selecciona un tipo de disponibilidad activo.'})
+    if datos['fecha_limite_solicitud_publicacion'] <= timezone.now():
+        raise ValidationError({'fecha_limite_solicitud_publicacion': 'El plazo de solicitudes debe ser futuro.'})
+    # Oferta básica: incorpora todas las variantes activas a sus precios actuales.
+    variantes = list(VariantesProducto.objects.select_for_update().filter(id_producto=producto).order_by('pk'))
+    activas = [v for v in variantes if v.estado_variante_producto]
+    if variantes and not activas:
+        raise ValidationError({'id_producto': 'El producto no tiene variantes activas.'})
+    campos = {k:v for k,v in datos.items() if k not in ('id_producto','id_lugar_entrega','id_tipo_disponibilidad')}
+    try:
+        with transaction.atomic():
+            p = Publicaciones.objects.create(id_producto=producto, id_lugar_entrega=lugar,
+                id_tipo_disponibilidad=tipo, estado_publicacion='activa', **campos)
+            for variante in activas or [None]:
+                DetallePublicacion.objects.create(id_publicacion=p, id_variante_producto=variante,
+                    precio_detalle_publicacion=variante.precio_variante_producto if variante else producto.precio_producto,
+                    estado_detalle_publicacion=True)
+            disponible = filas('SELECT id_publicacion FROM unibite.vw_publicaciones_disponibles WHERE id_publicacion=%s', [p.pk])
+            if not disponible:
+                raise ValidationError('La publicación no cumple las condiciones del catálogo. No se guardó.')
+    except IntegrityError as exc:
+        raise ValidationError('PostgreSQL rechazó la publicación por una restricción de integridad.') from exc
+    return {'id_publicacion': p.pk, 'titulo_publicacion': p.titulo_publicacion,
+            'estado_publicacion': p.estado_publicacion, 'mensaje': 'Publicación guardada en PostgreSQL.'}

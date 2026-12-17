@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catálogo · UniBite</title>
+  <link rel="icon" href="assets/img/logo.svg">
+  <link rel="stylesheet" href="css/unibite.css">
+  <link rel="stylesheet" href="css/catalogo.css">
+  <link rel="stylesheet" href="css/campus.css">
+</head>
+<body>
+  <header id="ub-head"></header>
+  <main class="contenedor catalogo">
+    <section class="catalogo-cab">
+      <div>
+        
+        <h1 id="titulo-catalogo">¿Qué se te antoja?</h1>
+      </div>
+      <form class="buscador" id="form-buscar" role="search">
+        <span aria-hidden="true">🔍</span>
+        <label class="oculto" for="q">Buscar producto, publicación o emprendimiento</label>
+        <input id="q" placeholder="Buscar productos, tiendas o sabores" autocomplete="off">
+      </form><button class="btn btn-borde btn-sm" id="f-toggle" aria-expanded="false">Filtros</button><button class="btn btn-fantasma btn-sm" id="limpiar">Limpiar filtros</button>
+    </section>
+
+    <div class="catalogo-cuerpo">
+      <aside class="filtros" aria-label="Filtros">
+        <h3>Categorías</h3>
+        <div class="lista-filtro" id="f-categorias"></div>
+        <h3>Punto de entrega</h3>
+        <div class="lista-filtro" id="f-lugares"></div>
+        <h3>Carrera del emprendimiento</h3>
+        <select class="control" id="f-carrera"><option value="">Todas las carreras</option></select>
+        <h3>Ordenar</h3>
+        <select class="control" id="f-orden">
+          <option value="relevancia">Relevancia</option><option value="pronto">Cierra más pronto</option>
+          <option value="vendidos">Más vendidos</option>
+          <option value="precio">Menor precio</option>
+          <option value="precio_desc">Mayor precio</option>
+          <option value="nuevo">Más recientes</option>
+        </select>
+        
+      </aside>
+      <section>
+        <p class="texto-suave" id="resumen" aria-live="polite"></p>
+        <div class="rejilla" id="resultados"><div class="cargando">Cargando…</div></div>
+        <div id="pag"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/demo-datos.js"></script>
+  <script src="js/demo-api.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/campus.js"></script>
+  <script src="js/catalogo.js"></script>
+</body>
+</html>

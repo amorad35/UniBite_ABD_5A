@@ -1,0 +1,24 @@
+.catalogo { padding: 2.2rem 0 4rem; }
+.catalogo-cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 2rem; }
+.catalogo-cab h1 { font-size: clamp(2rem, 4vw, 2.8rem); margin: 0; }
+.catalogo-cab .buscador { width: min(460px, 100%); box-shadow: var(--sombra); }
+.catalogo-cuerpo { display: grid; grid-template-columns: 230px 1fr; gap: 2rem; align-items: start; }
+.filtros { position: sticky; top: 92px; background: var(--papel); border-radius: var(--radio); padding: 1.3rem; box-shadow: var(--sombra); }
+.filtros h3 { font-family: var(--f-texto); font-size: .76rem; text-transform: uppercase; letter-spacing: .1em; color: var(--gris); margin: 1.2rem 0 .6rem; }
+.filtros h3:first-child { margin-top: 0; }
+.lista-filtro { display: flex; flex-wrap: wrap; gap: .4rem; }
+.comanda { cursor: pointer; }
+/* Detalle de publicación y formulario de solicitud */
+.detalle-foto { border-radius: var(--radio); overflow: hidden; background: var(--mostaza-suave); aspect-ratio: 16/9; margin-bottom: 1rem; }
+.detalle-foto img { width: 100%; height: 100%; object-fit: cover; }
+.datos-lista { display: grid; grid-template-columns: auto 1fr; gap: .4rem 1rem; font-size: .9rem; margin: 1rem 0; }
+.datos-lista dt { color: var(--gris); }
+.datos-lista dd { margin: 0; font-weight: 600; }
+.opcion { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 0; border-bottom: 1.5px dashed var(--linea); }
+.opcion b { display: block; }
+.contador { display: inline-flex; align-items: center; border: 1.5px solid var(--linea); border-radius: 999px; overflow: hidden; }
+.contador button { border: 0; background: var(--crema); width: 34px; height: 34px; font-size: 1.1rem; cursor: pointer; }
+.contador input { width: 46px; text-align: center; border: 0; font: inherit; font-weight: 700; background: var(--papel); }
+.total-linea { display: flex; justify-content: space-between; align-items: baseline; margin-top: 1rem; font-size: 1.05rem; }
+.total-linea .precio { font-size: 1.7rem; }
+@media (max-width: 860px) { .catalogo-cuerpo { grid-template-columns: 1fr; } .filtros { position: static; } }

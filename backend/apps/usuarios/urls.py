@@ -1,3 +1,7 @@
-"""Rutas API pendientes; no conectadas a config.urls."""
+from django.urls import path
+from . import views
 
-urlpatterns = []
+urlpatterns = [
+    path('auth/acceso/', views.acceso, name='unibite_acceso'),
+    path('auth/yo/', views.yo, name='unibite_yo'),
+]

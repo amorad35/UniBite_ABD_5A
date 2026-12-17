@@ -1,0 +1,228 @@
+/* Cabecera común. El acceso rápido solo existe en la demostración local. */
+const Campus = (() => {
+  const $ = (s) => document.querySelector(s),
+    E = UB.esc;
+  const dibujos = {
+    fav: '<path d="M20.8 5.3a5.4 5.4 0 0 0-7.6 0L12 6.6l-1.3-1.3a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.1a5.4 5.4 0 0 0 0-7.6Z"/>',
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21q2 2 4 0"/>',
+    bag: '<path d="M4 7h16l1 14H3ZM9 10V6a3 3 0 0 1 6 0v4"/>',
+    store: '<path d="M4 10v11h16V10M2 9l3-6h14l3 6q-2 4-5 1-3 3-5 0-3 3-5 0-3 3-5-1M9 21v-6h6v6"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    check: '<path d="m5 13 5 5L20 6"/>',
+    alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4v-1"/>',
+    swap: '<path d="M3 7h18l-4-4M21 17H3l4 4"/>',
+  };
+  const icono = (k) =>
+    `<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dibujos[k]}</svg>`;
+  const perfiles = [
+    [4, 'Diego', 'Comprador'],
+    [1, 'Ana', 'Delicias Universitarias'],
+    [2, 'Luis', 'Bebidas Campus'],
+    [6, 'Admin', 'Administración'],
+    [5, 'Elena', 'Compradora'],
+    [3, 'Marta', 'Negocio en revisión'],
+  ];
+  const opciones = () =>
+    UB.sinServidor
+      ? `<div class="demo-perfiles"><strong>Perfiles de prueba</strong><small>Entra con un clic. Los datos son ficticios.</small><div>${perfiles.map(([id, n, rol]) => `<button type="button" data-demo="${id}"><b>${n}</b><small>${rol}</small></button>`).join('')}</div></div>`
+      : '';
+  function destino(u) {
+    if (u.roles.includes('Administrador')) return 'panel.html#/admin';
+    if (u.roles.includes('Emprendedor') && u.negocio?.estado === 'Aprobado') return UB.sinServidor ? 'panel.html#/pedidos' : 'panel.html#/productos';
+    return 'panel.html#/mis-pedidos';
+  }
+  async function acceder(datos, volver) {
+    const r = await UB.api('/auth/acceso/', { metodo: 'POST', datos });
+    UB.guardarSesion(r.token);
+    const u = r.usuario || (await UB.sesionActual());
+    const ruta = u.correo_verificado ? volver || destino(u) : 'acceso.html?volver=' + encodeURIComponent(volver);
+    if (location.pathname.endsWith('panel.html'))
+      location.replace(ruta.replace('panel.html#', 'panel.html?perfil=' + Date.now() + '#'));
+    else location.href = ruta;
+  }
+  function conectar(el, volver) {
+    el.querySelectorAll('[data-demo]').forEach(
+      (b) =>
+        (b.onclick = async () => {
+          b.disabled = true;
+          try {
+            await acceder(
+              { correo: 'unibite.demo' + b.dataset.demo + '@example.invalid', contrasena: 'UniBite2026!' },
+              volver,
+            );
+          } catch (err) {
+            UB.aviso(err.message, 'mal');
+            b.disabled = false;
+          }
+        }),
+    );
+  }
+  function acceso(continuar = '') {
+    const { el } = UB.cajon({
+      titulo: 'Ingresar a UniBite',
+      html:
+        opciones() +
+        `<form id="ingreso-directo"><h3>Usar mi cuenta</h3><label class="campo"><span>Correo</span><input type="email" name="correo" required autocomplete="username"></label><label class="campo"><span>Contraseña</span><input type="password" name="contrasena" required autocomplete="current-password"></label><p role="alert" class="error-campo"></p><button class="btn">Ingresar</button> <a class="btn btn-fantasma" href="acceso.html?modo=registro&volver=${encodeURIComponent(continuar)}">Crear cuenta</a></form>`,
+    });
+    conectar(el, continuar);
+    const f = el.querySelector('form');
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await acceder(Object.fromEntries(new FormData(f)), continuar);
+      } catch (err) {
+        f.querySelector('p').textContent = err.message;
+      }
+    };
+  }
+  function marcar() {
+    const ruta = location.hash.slice(2) || document.body.dataset.ruta;
+    const activo = location.pathname.endsWith('panel.html')
+      ? ruta === 'mis-pedidos'
+        ? 'mis'
+        : ruta === 'validar'
+          ? 'qr'
+          : [
+                'pedidos',
+                'negocio',
+                'datos-negocio',
+                'resenas',
+                'productos',
+                'publicaciones',
+                'analisis',
+                'emprender',
+              ].includes(ruta)
+            ? 'tienda'
+            : ruta === 'perfil'
+              ? 'perfil'
+              : 'admin'
+      : location.pathname.endsWith('catalogo.html')
+        ? 'catalogo'
+        : 'inicio';
+    document
+      .querySelectorAll('[data-seccion]')
+      .forEach((a) => a.classList.toggle('actual', a.dataset.seccion === activo));
+  }
+  async function montar() {
+    const u = await UB.sesionActual(),
+      emp = u?.roles.includes('Emprendedor') && u.negocio?.estado === 'Aprobado',
+      admin = u?.roles.includes('Administrador');
+    const nav = [
+      ['inicio', 'Inicio', 'index.html'],
+      ['catalogo', 'Catálogo', 'catalogo.html'],
+    ];
+    if (u && UB.sinServidor) {
+      nav.push(['mis', 'Mis pedidos', 'panel.html#/mis-pedidos']);
+      if (emp)
+        nav.push(['tienda', 'Mi negocio', 'panel.html#/pedidos'], ['qr', 'Validar QR', 'panel.html#/validar']);
+      else if (!admin) nav.push(['tienda', u.negocio ? 'Mi solicitud' : 'Emprender', 'panel.html#/emprender']);
+      if (admin) nav.push(['admin', 'Administración', 'panel.html#/admin']);
+    }
+    if (u && !UB.sinServidor && emp && !admin) nav.push(['tienda', 'Mis productos', 'panel.html#/productos']);
+    if (u && !UB.sinServidor && admin) nav.push(['admin', 'Administración', 'panel.html#/landing']);
+    const head = $('#ub-head');
+    head.innerHTML = `<div class="ub-top"><a href="index.html" class="marca"><img src="assets/img/logo.svg" alt=""><b>Uni<i>Bite</i></b><small class="demo-version">Demo 2.8</small></a>
+  <nav aria-label="Principal">${nav.map(([id, t, url]) => `<a data-seccion="${id}" href="${url}">${t}</a>`).join('')}</nav>
+  <div class="ub-controls">${
+    u
+      ? `<a href="catalogo.html?favoritos=1" class="ub-icon" title="Favoritos" aria-label="Favoritos">${icono('fav')}</a><button class="ub-icon" id="avisos" aria-label="Notificaciones" title="Notificaciones">${icono('bell')}<b id="n-avisos" ${u.notificaciones.length ? '' : 'hidden'}>${u.notificaciones.length}</b></button>
+  <details class="cuenta"><summary aria-label="Mi cuenta"><b>${E(u.nombres[0])}</b><span>${E(u.nombres.split(' ')[0])}</span>⌄</summary><div><a href="panel.html#/perfil">Mi perfil</a>${UB.sinServidor ? '<button id="cambiar">Cambiar perfil</button>' : ''}<button id="cerrar-sesion">Cerrar sesión</button></div></details>`
+      : '<button class="btn btn-sm" id="ingresar">Ingresar</button>'
+  }</div></div>`;
+    if (u) {
+      $('#cerrar-sesion').onclick = UB.cerrarSesion;
+      if (UB.sinServidor) $('#avisos').onclick = avisos;
+      else { $('#avisos')?.remove(); head.querySelector('a[title=Favoritos]')?.remove(); head.querySelector('a[href="panel.html#/perfil"]')?.remove(); }
+      if ($('#cambiar')) $('#cambiar').onclick = () => acceso();
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.cuenta') || e.target.closest('.cuenta a,.cuenta button'))
+          $('.cuenta').open = false;
+      });
+    } else
+      $('#ingresar').onclick = () =>
+        acceso(location.pathname.endsWith('catalogo.html') ? 'catalogo.html' + location.search : '');
+    marcar();
+    window.addEventListener('hashchange', marcar);
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) location.reload();
+    });
+  }
+  function abrirPedido(id, venta = false) {
+    sessionStorage.setItem('unibite.abrirPedido', String(id));
+    location.href = 'panel.html#/' + (venta ? 'pedidos' : 'mis-pedidos');
+  }
+  async function avisos() {
+    const items = await UB.api('/auth/avisos/');
+    const { el, cerrar } = UB.cajon({
+      titulo: 'Notificaciones',
+      html: `<div class="ub-tabs"></div><div id="lista-avisos"></div>`,
+      pie: '<button class="btn btn-borde" id="leer-todos">Marcar todas como leídas</button>',
+    });
+    function contador() {
+      const c = $('#n-avisos');
+      c.textContent = items.filter((n) => !n.leida).length;
+      c.hidden = +c.textContent === 0;
+    }
+    const grupos = ['Todas', 'Sin leer', 'Compras', 'Ventas', 'Cuenta'];
+    function pintar(filtro = 'Todas') {
+      const lista = items.filter(
+        (x) =>
+          filtro === 'Todas' ||
+          (filtro === 'Sin leer' && !x.leida) ||
+          filtro === (x.pedido ? (x.venta ? 'Ventas' : 'Compras') : 'Cuenta'),
+      );
+      el.querySelector('.ub-tabs').innerHTML = grupos
+        .map((t) => `<button class="chip ${filtro === t ? 'activo' : ''}">${t}</button>`)
+        .join('');
+      el.querySelectorAll('.chip').forEach((b) => (b.onclick = () => pintar(b.textContent)));
+      $('#lista-avisos').innerHTML =
+        lista
+          .map((n, i) => {
+            const p = n.pedido,
+              estado = n.titulo.split(': ').at(-1),
+              tipo = p ? (n.venta ? 'Venta' : 'Compra') : 'Cuenta';
+            const accion = p
+              ? n.venta && p.estado === 'Pendiente'
+                ? 'Revisar solicitud'
+                : !n.venta && p.estado === 'Contrapropuesta pendiente'
+                  ? 'Responder oferta'
+                  : 'Ver pedido'
+              : n.titulo.startsWith('Reporte de publicación')
+                ? 'Revisar caso'
+                : n.solicitud
+                  ? 'Ver solicitud'
+                  : n.leida
+                    ? 'Leída'
+                    : 'Marcar leída';
+            return `<button class="ub-aviso ${n.leida ? '' : 'nuevo'}" data-i="${i}">${icono(estado.includes('Contrapropuesta') ? 'swap' : estado === 'Confirmado' ? 'check' : n.venta ? 'store' : p ? 'bag' : 'alert')}<span><small>${tipo} · ${UB.relativo(n.fecha)} ${n.leida ? '' : ' · Sin leer'}</small><b>${p ? '#' + p.id_pedido + ' · ' + E(p.titulo_publicacion) : E(n.titulo)}</b>${p ? E(n.venta ? p.comprador : p.nombre_negocio) + ' · ' + E(estado) : E(n.mensaje)}<em>${accion}</em></span></button>`;
+          })
+          .join('') || '<p class="vacio">Sin avisos en esta sección.</p>';
+      el.querySelectorAll('.ub-aviso').forEach(
+        (b) =>
+          (b.onclick = async () => {
+            const n = lista[b.dataset.i];
+            await UB.api('/auth/notificaciones/leidas/', { metodo: 'POST', datos: { id: n.id } });
+            n.leida = true;
+            contador();
+            if (n.pedido) {
+              cerrar();
+              if (Campus.pedido) Campus.pedido(n.pedido.id_pedido, n.venta);
+              else abrirPedido(n.pedido.id_pedido, n.venta);
+            } else if (n.titulo.startsWith('Reporte de publicación') || n.solicitud) {
+              cerrar();
+              location.href = 'panel.html#/' + (n.solicitud ? 'emprender' : 'casos');
+            } else pintar(filtro);
+          }),
+      );
+    }
+    pintar();
+    $('#leer-todos').onclick = async () => {
+      await UB.api('/auth/notificaciones/leidas/', { metodo: 'POST', datos: {} });
+      items.forEach((x) => (x.leida = true));
+      contador();
+      pintar();
+    };
+  }
+  montar();
+  return { icono, opciones, conectar, acceso, destino, abrirPedido };
+})();

@@ -1,0 +1,25 @@
+.acceso { display: grid; grid-template-columns: minmax(340px, 0.9fr) 1.1fr; min-height: 100vh; }
+.acceso-marca { background: linear-gradient(180deg, rgba(23, 71, 49, .55), rgba(23, 71, 49, .92)), url("../assets/fotos/parrilla.jpg") center / cover;  color: #dfeae4; padding: 2.4rem 3rem; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 2rem; }
+.acceso-marca .marca { color: #fff; }
+.acceso-marca .marca b i { color: var(--mostaza); }
+.acceso-frase { margin-top: auto; max-width: 420px; position: relative; z-index: 1; }
+.acceso-frase h2 { color: #fff; font-size: clamp(1.8rem, 3vw, 2.6rem); }
+.acceso-ticket { background: var(--papel); color: var(--tinta); padding: 1.2rem 1.4rem; width: 270px; border-radius: 16px; box-shadow: var(--sombra-alta); position: relative; z-index: 1; margin-bottom: 2rem; }
+.acceso-ticket div { padding: .35rem 0; border-bottom: 1.5px dashed var(--linea); }
+.acceso-ticket div:last-child { border: 0; }
+.acceso-ticket span { color: var(--bosque-2); font-weight: 700; margin-right: .4rem; }
+.acceso-panel { padding: 2rem; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+.volver { position: absolute; top: 1.6rem; right: 2rem; color: var(--gris); text-decoration: none; font-size: .9rem; }
+.acceso-caja { width: min(520px, 100%); background: var(--papel); border-radius: 22px; padding: 2rem 2.2rem; box-shadow: var(--sombra); }
+.acceso-caja h1 { font-size: 2rem; margin-top: 1.4rem; }
+.pestanas { display: grid; grid-template-columns: 1fr 1fr; background: var(--crema); border-radius: 999px; padding: 4px; }
+.pestanas button { border: 0; background: transparent; padding: .65rem; border-radius: 999px; font: 600 .95rem var(--f-texto); color: var(--gris); cursor: pointer; }
+.pestanas button[aria-selected="true"] { background: var(--bosque); color: #fff; }
+.ancho { width: 100%; margin-top: .4rem; }
+.clave { position: relative; display: block; }
+.ver-clave { position: absolute; right: .5rem; top: 50%; transform: translateY(-50%); border: 0; background: transparent; cursor: pointer; font-size: 1rem; }
+.codigo { font-family: var(--f-titulo) !important; font-weight: 800; font-size: 2rem !important; letter-spacing: .6em; text-align: center; }
+.acciones-verificar { display: flex; justify-content: space-between; margin-top: .8rem; }
+.roles-trigger { background: var(--bosque-suave); border-radius: var(--radio-sm); padding: .8rem 1rem; font-size: .9rem; margin-bottom: 1rem; }
+.roles-trigger:empty { display: none; }
+@media (max-width: 860px) { .acceso { grid-template-columns: 1fr; } .acceso-marca { display: none; } .acceso-caja { padding: 1.5rem; } }
