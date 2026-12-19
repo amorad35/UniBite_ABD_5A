@@ -1,1 +1,1 @@
-"""Utilidades compartidas de PostgreSQL; no es una app Django registrada."""
+"""Infraestructura de base de datos y migraciones SQL de UniBite."""

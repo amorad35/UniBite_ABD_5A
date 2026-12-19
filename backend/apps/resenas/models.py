@@ -1,4 +1,4 @@
-# Modelos existentes en PostgreSQL. No ejecutar migraciones de creacion.
+# Modelos de UniBite. El DDL inicial nativo se instala mediante apps.infraestructura_bd.
 from django.db import models
 from django.db.models.functions import Lower
 from django.contrib.postgres.functions import TransactionNow
@@ -14,5 +14,5 @@ class ResenasProductos(models.Model):
     fecha_actualizacion_resena_producto = models.DateTimeField(db_default=TransactionNow())
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'resenas_productos'

@@ -1,4 +1,4 @@
-# Modelos existentes en PostgreSQL. No ejecutar migraciones de creacion.
+# Modelos de UniBite. El DDL inicial nativo se instala mediante apps.infraestructura_bd.
 from django.db import models
 from django.db.models.functions import Lower
 from django.contrib.postgres.functions import TransactionNow
@@ -17,5 +17,5 @@ class Notificaciones(models.Model):
     fecha_lectura_notificacion = models.DateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'notificaciones'

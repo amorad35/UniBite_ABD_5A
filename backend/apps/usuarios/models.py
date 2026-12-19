@@ -1,16 +1,27 @@
-# Modelos existentes en PostgreSQL. No ejecutar migraciones de creacion.
+# Modelos de UniBite. El DDL inicial nativo se instala mediante apps.infraestructura_bd.
 from django.db import models
 from django.db.models.functions import Lower
 from django.contrib.postgres.functions import TransactionNow
 
 
+class Facultades(models.Model):
+    id_facultad = models.BigAutoField(primary_key=True)
+    nombre_facultad = models.CharField(unique=True, max_length=150)
+    estado_facultad = models.BooleanField(db_default=True)
+
+    class Meta:
+        managed = True
+        db_table = 'facultades'
+
+
 class Carreras(models.Model):
     id_carrera = models.BigAutoField(primary_key=True)
+    id_facultad = models.ForeignKey("usuarios.Facultades", models.DO_NOTHING, db_column="id_facultad")
     nombre_carrera = models.CharField(unique=True, max_length=150)
     estado_carrera = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'carreras'
 
 
@@ -29,7 +40,7 @@ class CodigosVerificacion(models.Model):
     estado_codigo_verificacion = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'codigos_verificacion'
 
 
@@ -41,7 +52,7 @@ class Permisos(models.Model):
     estado_permiso = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'permisos'
 
 
@@ -56,7 +67,7 @@ class Personas(models.Model):
     fecha_registro_persona = models.DateTimeField(db_default=TransactionNow())
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'personas'
 
 
@@ -67,7 +78,7 @@ class Roles(models.Model):
     estado_rol = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'roles'
 
 
@@ -79,7 +90,7 @@ class RolesPermisos(models.Model):
     estado_rol_permiso = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'roles_permisos'
 
 
@@ -90,7 +101,7 @@ class TiposPersona(models.Model):
     estado_tipo_persona = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'tipos_persona'
 
 
@@ -103,7 +114,7 @@ class TiposVerificacion(models.Model):
     estado_tipo_verificacion = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'tipos_verificacion'
 
 
@@ -121,7 +132,7 @@ class Usuarios(models.Model):
     ultimo_acceso_usuario = models.DateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'usuarios'
         constraints = [
             models.UniqueConstraint(Lower('correo_principal_usuario'), name='uq_usuario_correo_principal'),
@@ -137,5 +148,5 @@ class UsuariosRoles(models.Model):
     estado_usuario_rol = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'usuarios_roles'

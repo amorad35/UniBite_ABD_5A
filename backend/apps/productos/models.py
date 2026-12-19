@@ -1,4 +1,4 @@
-# Modelos existentes en PostgreSQL. No ejecutar migraciones de creacion.
+# Modelos de UniBite. El DDL inicial nativo se instala mediante apps.infraestructura_bd.
 from django.db import models
 from django.db.models.functions import Lower
 from django.contrib.postgres.functions import TransactionNow
@@ -11,7 +11,7 @@ class Categorias(models.Model):
     estado_categoria = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'categorias'
 
 
@@ -25,7 +25,7 @@ class ImagenesProductos(models.Model):
     fecha_registro_imagen_producto = models.DateTimeField(db_default=TransactionNow())
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'imagenes_productos'
         constraints = [
             models.UniqueConstraint(fields=['id_producto'], condition=models.Q(principal_imagen_producto=True, estado_imagen_producto=True), name='uq_imagen_principal_activa'),
@@ -44,7 +44,7 @@ class Productos(models.Model):
     fecha_actualizacion_producto = models.DateTimeField(db_default=TransactionNow())
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'productos'
 
 
@@ -59,6 +59,6 @@ class VariantesProducto(models.Model):
     fecha_actualizacion_variante_producto = models.DateTimeField(db_default=TransactionNow())
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'variantes_producto'
         unique_together = (('id_producto', 'nombre_variante_producto'),)

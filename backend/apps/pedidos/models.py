@@ -1,4 +1,4 @@
-# Modelos existentes en PostgreSQL. No ejecutar migraciones de creacion.
+# Modelos de UniBite. El DDL inicial nativo se instala mediante apps.infraestructura_bd.
 from django.db import models
 from django.db.models.functions import Lower
 from django.contrib.postgres.functions import TransactionNow
@@ -18,7 +18,7 @@ class ConfirmacionesEntrega(models.Model):
     estado_confirmacion_entrega = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'confirmaciones_entrega'
 
 
@@ -32,7 +32,7 @@ class Contrapropuestas(models.Model):
     fecha_respuesta_contrapropuesta = models.DateTimeField(blank=True, null=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'contrapropuestas'
 
 
@@ -43,7 +43,7 @@ class DetalleContrapropuesta(models.Model):
     cantidad_autorizada_detalle_contrapropuesta = models.IntegerField()
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'detalle_contrapropuesta'
         unique_together = (('id_contrapropuesta', 'id_detalle_publicacion'),)
 
@@ -57,7 +57,7 @@ class DetallePedido(models.Model):
     precio_unitario_detalle_pedido = models.DecimalField(max_digits=10, decimal_places=2)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'detalle_pedido'
         unique_together = (('id_pedido', 'id_detalle_publicacion'),)
 
@@ -70,7 +70,7 @@ class EstadosPedido(models.Model):
     estado_estado_pedido = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'estados_pedido'
 
 
@@ -84,12 +84,13 @@ class HistorialEstadosPedido(models.Model):
     fecha_historial_estado_pedido = models.DateTimeField(db_default=TransactionNow())
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'historial_estados_pedido'
 
 
 class Pedidos(models.Model):
     id_pedido = models.BigAutoField(primary_key=True)
+    codigo_pedido = models.CharField(max_length=20, unique=True, db_default=models.Func(function="unibite.fn_generar_codigo_pedido", output_field=models.CharField(max_length=20)))
     id_usuario = models.ForeignKey('usuarios.Usuarios', models.DO_NOTHING, db_column='id_usuario')
     id_publicacion = models.ForeignKey('publicaciones.Publicaciones', models.DO_NOTHING, db_column='id_publicacion')
     id_estado_pedido = models.ForeignKey('pedidos.EstadosPedido', models.DO_NOTHING, db_column='id_estado_pedido')
@@ -102,5 +103,5 @@ class Pedidos(models.Model):
     liberar_unidades_pedido = models.BooleanField(db_default=False)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'pedidos'

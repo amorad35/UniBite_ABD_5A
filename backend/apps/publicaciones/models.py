@@ -1,4 +1,4 @@
-# Modelos existentes en PostgreSQL. No ejecutar migraciones de creacion.
+# Modelos de UniBite. El DDL inicial nativo se instala mediante apps.infraestructura_bd.
 from django.db import models
 from django.db.models.functions import Lower
 from django.contrib.postgres.functions import TransactionNow
@@ -12,7 +12,7 @@ class DetallePublicacion(models.Model):
     estado_detalle_publicacion = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'detalle_publicacion'
         constraints = [
             models.UniqueConstraint(fields=['id_publicacion', 'id_variante_producto'], nulls_distinct=False, name='detalle_publicacion_id_publicacion_id_variante_producto_key'),
@@ -21,12 +21,13 @@ class DetallePublicacion(models.Model):
 
 class LugaresEntrega(models.Model):
     id_lugar_entrega = models.BigAutoField(primary_key=True)
+    ruta_imagen_lugar_entrega = models.TextField(blank=True, null=True)
     nombre_lugar_entrega = models.CharField(unique=True, max_length=100)
     descripcion_lugar_entrega = models.CharField(max_length=250, blank=True, null=True)
     estado_lugar_entrega = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'lugares_entrega'
 
 
@@ -49,7 +50,7 @@ class Publicaciones(models.Model):
     fecha_actualizacion_publicacion = models.DateTimeField(db_default=TransactionNow())
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'publicaciones'
 
 
@@ -61,5 +62,5 @@ class TiposDisponibilidad(models.Model):
     estado_tipo_disponibilidad = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'tipos_disponibilidad'

@@ -1,4 +1,4 @@
-# Modelos existentes en PostgreSQL. No ejecutar migraciones de creacion.
+# Modelos de UniBite. El DDL inicial nativo se instala mediante apps.infraestructura_bd.
 from django.db import models
 from django.db.models.functions import Lower
 from django.contrib.postgres.functions import TransactionNow
@@ -17,7 +17,7 @@ class Auditoria(models.Model):
     fecha_auditoria = models.DateTimeField(db_default=TransactionNow())
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'auditoria'
 
 
@@ -29,5 +29,5 @@ class TiposAccionAuditoria(models.Model):
     estado_tipo_accion_auditoria = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'tipos_accion_auditoria'
