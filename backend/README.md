@@ -1,6 +1,6 @@
-# Backend modular — UniBite V2
+# Backend modular — UniBite (transición a V3.3)
 
-El backend utiliza Python, Django y Django REST Framework. Django ORM y SQL/PLpgSQL se complementan. El frontend accederá mediante API REST, nunca directamente a PostgreSQL. No se utilizará Django Admin.
+El backend utiliza Python, Django y Django REST Framework. Django ORM y SQL/PLpgSQL se complementan. El frontend accede mediante API REST, nunca directamente a PostgreSQL. No se utilizará Django Admin.
 
 ## Estructura vigente
 
@@ -17,11 +17,11 @@ El backend utiliza Python, Django y Django REST Framework. Django ORM y SQL/PLpg
 
 ## Aplicaciones y modelos
 
-Las diez aplicaciones se registran en `config/settings.py`. Los nombres de las clases se conservan para mantener el mapeo con las tablas físicas.
+Las diez aplicaciones de dominio y la infraestructura se registran en `config/settings.py`. Los nombres de las clases se conservan para mantener el mapeo con las tablas físicas.
 
 | Aplicación | Modelos | Cantidad |
 |---|---|---:|
-| `apps.usuarios` | Carreras, CodigosVerificacion, Permisos, Personas, Roles, RolesPermisos, TiposPersona, TiposVerificacion, Usuarios, UsuariosRoles | 10 |
+| `apps.usuarios` | Facultades, Carreras, CodigosVerificacion, Permisos, Personas, Roles, RolesPermisos, TiposPersona, TiposVerificacion, Usuarios, UsuariosRoles | 11 |
 | `apps.emprendimientos` | EstadosNegocio, ModalidadesPago, Negocios, NegociosModalidadesPago, SolicitudesNegocio | 5 |
 | `apps.productos` | Categorias, ImagenesProductos, Productos, VariantesProducto | 4 |
 | `apps.publicaciones` | DetallePublicacion, LugaresEntrega, Publicaciones, TiposDisponibilidad | 4 |
@@ -30,10 +30,10 @@ Las diez aplicaciones se registran en `config/settings.py`. Los nombres de las c
 | `apps.auditoria` | Auditoria, TiposAccionAuditoria | 2 |
 | `apps.resenas` | ResenasProductos | 1 |
 | `apps.legal` | DocumentosLegales, RegistrosLegales | 2 |
-| `apps.landing` | ConfiguracionLanding | 1 |
-| **Total** | | **37** |
+| `apps.landing` | ConfiguracionLanding, SeccionesLanding, RecomendacionesLanding | 3 |
+| **Total** | | **40** |
 
-`apps/infraestructura_bd/` es un paquete auxiliar para utilidades SQL/PLpgSQL; no está registrado como una undécima aplicación Django y no contiene modelos propios.
+`apps/infraestructura_bd/` es la aplicación de infraestructura que instala las rutinas SQL mediante migraciones. No contiene modelos propios.
 
 ## Organización interna
 
@@ -41,6 +41,7 @@ Las diez aplicaciones se registran en `config/settings.py`. Los nombres de las c
 apps/<modulo>/
 ├── __init__.py
 ├── apps.py
+├── migrations/
 ├── models.py
 ├── services.py
 ├── serializers.py
@@ -50,9 +51,13 @@ apps/<modulo>/
 └── tests.py
 ```
 
-`models.py` contiene los modelos activos. `services.py` contendrá lógica de negocio; `serializers.py`, validación y transformación de datos; `views.py` y `urls.py`, endpoints; `permissions.py`, autorización; y `tests.py`, pruebas del módulo. Los archivos auxiliares se crearon como estructura inicial, sin lógica de negocio implementada. Las rutas de cada app aún deben conectarse a las rutas principales según avance el desarrollo.
+`models.py` contiene los modelos activos. `services.py` contendrá lógica de negocio; `serializers.py`, validación y transformación de datos; `views.py` y `urls.py`, endpoints; `permissions.py`, autorización; y `tests.py`, pruebas del módulo. Los módulos de usuarios, publicaciones, productos y landing tienen servicios y rutas implementados parcialmente en V2.8; otros aún son iniciales.
 
-Los modelos conservan `managed = False`: Django puede consultar y modificar filas, pero no debe crear las tablas de UniBite mediante migraciones en esta etapa. Las FK entre aplicaciones se expresan mediante referencias como `'usuarios.Usuarios'`. No duplicar modelos entre aplicaciones ni importar los archivos consolidados de referencia como modelos activos. Las restricciones, RLS y rutinas físicas siguen en SQL. Las tres PK compuestas se conservan; su uso en API y autenticación requiere revisión específica. El modelo `Usuarios` existente no es automáticamente el usuario autenticable de Django.
+Los modelos usan `managed = True`. La migración física inicial reside en
+`infraestructura_bd` y registra las tablas y rutinas nativas; las migraciones
+de dominio registran el estado de modelos con `SeparateDatabaseAndState`
+sin duplicar el DDL. En cambios posteriores revisar SQL, restricciones,
+triggers y estado ORM antes de aplicar migraciones. Las FK entre aplicaciones se expresan mediante referencias como `'usuarios.Usuarios'`. No duplicar modelos entre aplicaciones ni importar los archivos consolidados de referencia como modelos activos. Las restricciones, RLS y rutinas físicas siguen en SQL. Las tres PK compuestas se conservan; su uso en API y autenticación requiere revisión específica. El modelo `Usuarios` existente no es automáticamente el usuario autenticable de Django.
 
 ## Configuración y comprobación
 
@@ -68,7 +73,7 @@ Seguir [la guía de entorno](../docs/ENTORNO_DESARROLLO.md). Desde la raíz del 
 
 En macOS/Linux, sustituir `.\.venv\Scripts\python.exe` por `./.venv/bin/python`.
 
-Resultados esperados: dependencias sin conflictos, check sin problemas, conexión al esquema `unibite`, 37 modelos propios y título inicial `Un buen antojo empieza cerca.` (o el título vigente si se modificó legítimamente). La captura del equipo inicial del 16/12/2026 confirma el check, el conteo de 37 modelos y la lectura del título.
+Resultados esperados: dependencias sin conflictos, check sin problemas, conexión al esquema `unibite`, 40 modelos propios y título inicial `Un buen antojo empieza cerca.` (o el título vigente si se modificó legítimamente).
 
 ## Landing configurable
 
@@ -76,4 +81,8 @@ La tabla `unibite.configuracion_landing` mantiene como máximo una fila, con PK 
 
 ## Desarrollo posterior
 
-La arquitectura modular está preparada, pero las API, autenticación, permisos, servicios, pruebas e integración del frontend siguen pendientes. No ejecutar `makemigrations` ni `migrate` hasta acordar la estrategia conjunta de autenticación y migraciones. No volver a ejecutar `scripts/organizar_backend_unibite.py` sobre `backend/apps/` existente; es una herramienta de preparación inicial, no una tarea habitual de instalación. No se requiere Django Admin ni cambios en las dependencias para esta reorganización.
+La integración de V3.3 continúa por módulos. Consultar
+[la guía de entorno](../docs/ENTORNO_DESARROLLO.md) para migrar una base
+nueva. No ejecutar el organizador inicial sobre las aplicaciones existentes.
+No editar migraciones publicadas ni crear tablas duplicadas.
+No se requiere Django Admin.

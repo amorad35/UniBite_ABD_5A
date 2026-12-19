@@ -1,4 +1,4 @@
-# Modelos existentes en PostgreSQL. No ejecutar migraciones de creacion.
+# Modelos de UniBite. El DDL inicial nativo se instala mediante apps.infraestructura_bd.
 from django.db import models
 from django.db.models.functions import Lower
 from django.contrib.postgres.functions import TransactionNow
@@ -16,7 +16,7 @@ class DocumentosLegales(models.Model):
     activo_documento_legal = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'documentos_legales'
         unique_together = (('tipo_documento_legal', 'codigo_documento_legal', 'fecha_vigencia_documento_legal'), ('tipo_documento_legal', 'codigo_documento_legal', 'version_documento_legal'),)
 
@@ -29,5 +29,5 @@ class RegistrosLegales(models.Model):
     fecha_registro_legal = models.DateTimeField(db_default=models.Func(function='clock_timestamp', output_field=models.DateTimeField()))
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'registros_legales'

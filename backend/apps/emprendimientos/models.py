@@ -1,4 +1,4 @@
-# Modelos existentes en PostgreSQL. No ejecutar migraciones de creacion.
+# Modelos de UniBite. El DDL inicial nativo se instala mediante apps.infraestructura_bd.
 from django.db import models
 from django.db.models.functions import Lower
 from django.contrib.postgres.functions import TransactionNow
@@ -11,7 +11,7 @@ class EstadosNegocio(models.Model):
     estado_estado_negocio = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'estados_negocio'
 
 
@@ -22,7 +22,7 @@ class ModalidadesPago(models.Model):
     estado_modalidad_pago = models.BooleanField(db_default=True)
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'modalidades_pago'
 
 
@@ -39,7 +39,7 @@ class Negocios(models.Model):
     fecha_actualizacion_negocio = models.DateTimeField(db_default=TransactionNow())
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'negocios'
 
 
@@ -52,7 +52,7 @@ class NegociosModalidadesPago(models.Model):
     fecha_registro_negocio_modalidad_pago = models.DateTimeField(db_default=TransactionNow())
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'negocios_modalidades_pago'
 
 
@@ -68,7 +68,7 @@ class SolicitudesNegocio(models.Model):
     fecha_creacion_solicitud_negocio = models.DateTimeField(db_default=TransactionNow())
 
     class Meta:
-        managed = False
+        managed = True
         db_table = 'solicitudes_negocio'
         constraints = [
             models.UniqueConstraint(fields=['id_negocio'], condition=models.Q(estado_solicitud_negocio__in=['borrador', 'pendiente']), name='uq_solicitud_negocio_activa'),
