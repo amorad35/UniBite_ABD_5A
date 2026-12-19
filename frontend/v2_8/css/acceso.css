@@ -23,3 +23,18 @@
 .roles-trigger { background: var(--bosque-suave); border-radius: var(--radio-sm); padding: .8rem 1rem; font-size: .9rem; margin-bottom: 1rem; }
 .roles-trigger:empty { display: none; }
 @media (max-width: 860px) { .acceso { grid-template-columns: 1fr; } .acceso-marca { display: none; } .acceso-caja { padding: 1.5rem; } }
+
+/* Acceso unificado: el formulario permanece centrado en todos los pasos. */
+body.acceso {display:block;min-height:100vh;background:linear-gradient(120deg,#e8f1d3,#c9e8cb);}
+.acceso-panel {min-height:calc(100vh - 80px);padding:2rem 1rem 3rem;justify-content:flex-start;isolation:isolate;}
+.acceso-panel:before,.acceso-panel:after {content:"";position:fixed;z-index:-1;width:clamp(140px,17vw,260px);aspect-ratio:1.3;border:8px solid white;border-radius:28px;box-shadow:0 20px 35px #244d3520;background-size:cover;background-position:center;pointer-events:none;}
+.acceso-panel:before {left:5%;top:32%;transform:rotate(9deg);background-image:url("../assets/fotos/galletas.jpg");}
+.acceso-panel:after {right:5%;top:54%;transform:rotate(-9deg);background-image:url("../assets/fotos/jugo.jpg");}
+.acceso-caja {width:min(620px,100%);padding:2rem 2.2rem;background:#fff;border-radius:26px;box-shadow:0 14px 45px #204b3020;}
+.acceso-caja h1 em {font-family:Georgia,serif;font-weight:400;color:#61865b;}
+.acceso-caja .btn-accion {border-radius:999px;}
+.acceso-panel .volver {position:static;align-self:center;margin-bottom:1rem;}
+.recuperar-link {background:none;border:0;color:#236748;font-family:inherit;font-size:.9rem;font-weight:600;cursor:pointer;padding:.5rem 0;text-align:left;display:block;}
+.acceso [hidden] {display:none!important;}
+@media(max-width:1100px){.acceso-panel:before,.acceso-panel:after{display:none;}}
+@media(max-width:600px){.acceso-caja{padding:1.25rem;}.acceso-panel{padding:1rem .75rem 2rem;}.acceso-caja .fila-campos{display:block;}}

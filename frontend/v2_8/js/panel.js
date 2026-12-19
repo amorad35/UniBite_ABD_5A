@@ -11,13 +11,13 @@
   }
   if (!UB.sinServidor) {
     // Panel real limitado a las operaciones efectivamente integradas.
-    const admin = yo.roles.includes('Administrador');
+    const admin = modoCuenta(yo) === 'Administrador';
     $('#menu').innerHTML = admin ? `<div class="grupo-menu"><h4>Página principal</h4><a class="lateral-link activo" href="#/landing">🖼️ Configurar página principal</a></div>` : '';
     $('#hamburguesa').onclick = () => $('#lateral').classList.add('abierto');
     $('#velo-menu').onclick = () => $('#lateral').classList.remove('abierto');
     $('#migas').textContent = 'UniBite / Configuración';
     if (!admin) {
-      const emp = yo.roles.includes('Emprendedor') && yo.negocio?.estado === 'Aprobado';
+      const emp = modoCuenta(yo) === 'Emprendedor';
       if (!emp) {
         vista.innerHTML = '<div class="tarjeta"><h1>Acceso correcto</h1><p>El panel de este rol todavía no está integrado.</p><a class="btn btn-borde" href="index.html">Volver al inicio</a></div>';
         return;
