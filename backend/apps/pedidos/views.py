@@ -66,3 +66,84 @@ def accion_vendedor(request,id_pedido):
     entrada = AccionVendedor(data=request.data)
     entrada.is_valid(raise_exception=True)
     return Response(realizar_accion(request.user.usuario,id_pedido,entrada.validated_data,True))
+
+
+# Fase 5. Los endpoints de entrega no devuelven secretos en las respuestas de vendedor.
+def _sin_cache(datos, status=200):
+    respuesta = Response(datos,status=status)
+    respuesta['Cache-Control'] = 'no-store'
+    return respuesta
+
+
+@api_view(['GET','PUT'])
+@authentication_classes([TokenUniBite])
+@permission_classes([IsAuthenticated, PuedeGestionarPedidos])
+def modalidades_pago(request):
+    from .serializers import ModalidadesEntrada
+    from .entregas import configuracion_pago, guardar_modalidades
+    from .permissions import exigir_permiso
+    exigir_permiso(request.user,'Emprendedor','CONFIRMAR_PAGO')
+    if request.method=='GET':
+        return Response(configuracion_pago(request.user.usuario))
+    entrada=ModalidadesEntrada(data=request.data)
+    entrada.is_valid(raise_exception=True)
+    return Response(guardar_modalidades(request.user.usuario,entrada.validated_data['modalidades']))
+
+
+@api_view(['POST'])
+@authentication_classes([TokenUniBite])
+@permission_classes([IsAuthenticated, PuedeGestionarPedidos])
+def pago(request,id_pedido):
+    from .permissions import exigir_permiso
+    from .serializers import PagoEntrada
+    from .entregas import confirmar_pago
+    exigir_permiso(request.user,'Emprendedor','CONFIRMAR_PAGO')
+    entrada=PagoEntrada(data=request.data)
+    entrada.is_valid(raise_exception=True)
+    return Response(confirmar_pago(request.user.usuario,id_pedido,entrada.validated_data['id_modalidad_pago']))
+
+
+@api_view(['GET','POST'])
+@authentication_classes([TokenUniBite])
+@permission_classes([IsAuthenticated, PuedeComprar])
+def credenciales_pedido(request,id_pedido):
+    from .entregas import credencial_comprador, regenerar
+    datos=credencial_comprador(request.user.usuario,id_pedido) if request.method=='GET' else regenerar(request.user.usuario,id_pedido)
+    return _sin_cache(datos)
+
+
+def _entrega(request, confirmar):
+    from .permissions import exigir_permiso
+    from .serializers import VerificacionEntrega
+    from .entregas import entrega
+    exigir_permiso(request.user,'Emprendedor','CONFIRMAR_ENTREGA')
+    entrada=VerificacionEntrega(data=request.data)
+    entrada.is_valid(raise_exception=True)
+    datos=entrega(request.user.usuario,entrada.validated_data,confirmar)
+    # El servicio ya terminó su transacción, por eso 400/429 no revierte el intento.
+    status={'incorrecto':400,'bloqueado':429}.get(datos['resultado'],200)
+    return _sin_cache(datos,status)
+
+
+@api_view(['POST'])
+@authentication_classes([TokenUniBite])
+@permission_classes([IsAuthenticated, PuedeGestionarPedidos])
+def verificar_entrega(request):
+    return _entrega(request,False)
+
+
+@api_view(['POST'])
+@authentication_classes([TokenUniBite])
+@permission_classes([IsAuthenticated, PuedeGestionarPedidos])
+def confirmar_entrega(request):
+    return _entrega(request,True)
+
+
+@api_view(['POST'])
+@authentication_classes([TokenUniBite])
+@permission_classes([IsAuthenticated, PuedeGestionarPedidos])
+def no_retirado(request,id_pedido):
+    from .permissions import exigir_permiso
+    from .entregas import marcar_no_retirado
+    exigir_permiso(request.user,'Emprendedor','CONFIRMAR_ENTREGA')
+    return Response(marcar_no_retirado(request.user.usuario,id_pedido))

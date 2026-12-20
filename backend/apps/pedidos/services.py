@@ -45,7 +45,12 @@ def nombre_opcion(d):
 
 def detalle(p, vendedor=False):
     resultado = resumen(p)
+    from .entregas import modalidades_negocio
     resultado['observacion'] = p.observacion_pedido or ''
+    resultado['fecha_pago'] = p.fecha_pago_pedido
+    resultado['modalidad_pago'] = p.id_modalidad_pago.nombre_modalidad_pago if p.id_modalidad_pago_id else None
+    resultado['modalidades_pago'] = modalidades_negocio(p.id_publicacion.id_producto.id_negocio_id)
+    resultado['plazo_retiro_vencido'] = timezone.now() >= p.id_publicacion.fecha_limite_retiro_publicacion
     detalles = list(DetallePedido.objects.filter(id_pedido=p).select_related(
         'id_detalle_publicacion__id_variante_producto','id_detalle_publicacion__id_publicacion__id_producto').order_by('pk'))
     resultado['detalles'] = [dict(id_detalle_publicacion=d.id_detalle_publicacion_id,
