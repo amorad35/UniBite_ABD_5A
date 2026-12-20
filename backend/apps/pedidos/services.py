@@ -1,1 +1,126 @@
-"""Logica de negocio pendiente."""
+"""Solicitudes reales: ORM, precios de la publicación y transacciones PostgreSQL."""
+from django.db import connection, transaction, DatabaseError
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError, NotFound
+from apps.publicaciones.models import Publicaciones, DetallePublicacion
+from .models import Pedidos, DetallePedido, EstadosPedido, Contrapropuestas, DetalleContrapropuesta, HistorialEstadosPedido
+
+PENDIENTES = ('Pendiente', 'Contrapropuesta pendiente')
+TAM_PAGINA = 30
+
+
+def consultar_pedido(usuario, id_pedido, vendedor=False):
+    if not 1 <= id_pedido <= 9223372036854775807:
+        raise NotFound('Pedido no encontrado.')
+    p = pedidos_de(usuario, vendedor).filter(pk=id_pedido).first()
+    if not p:
+        raise NotFound('Pedido no encontrado.')
+    return p
+
+
+def pedidos_de(usuario, vendedor=False):
+    qs = Pedidos.objects.select_related('id_estado_pedido','id_publicacion__id_producto__id_negocio',
+        'id_publicacion__id_lugar_entrega','id_usuario__id_persona')
+    campo = 'id_publicacion__id_producto__id_negocio__id_usuario' if vendedor else 'id_usuario'
+    return qs.filter(**{campo:usuario})
+
+
+def resumen(p):
+    pub = p.id_publicacion
+    persona = p.id_usuario.id_persona
+    return dict(id_pedido=p.pk, codigo_pedido=p.codigo_pedido, estado=p.id_estado_pedido.nombre_estado_pedido,
+        id_publicacion=pub.pk, titulo=pub.titulo_publicacion, negocio=pub.id_producto.id_negocio.nombre_negocio,
+        comprador=f'{persona.nombres_persona} {persona.apellidos_persona}',
+        lugar=pub.id_lugar_entrega.nombre_lugar_entrega, fecha_creacion=p.fecha_creacion_pedido,
+        fecha_resolucion=pub.fecha_limite_resolucion_publicacion, fecha_entrega=pub.fecha_entrega_publicacion,
+        fecha_retiro=pub.fecha_limite_retiro_publicacion, fecha_confirmacion=p.fecha_confirmacion_pedido,
+        fuera_plazo=timezone.now() >= pub.fecha_limite_resolucion_publicacion,
+        pagado=p.fecha_pago_pedido is not None)
+
+
+def nombre_opcion(d):
+    return d.id_variante_producto.nombre_variante_producto if d.id_variante_producto_id else d.id_publicacion.id_producto.nombre_producto
+
+
+def detalle(p, vendedor=False):
+    resultado = resumen(p)
+    resultado['observacion'] = p.observacion_pedido or ''
+    detalles = list(DetallePedido.objects.filter(id_pedido=p).select_related(
+        'id_detalle_publicacion__id_variante_producto','id_detalle_publicacion__id_publicacion__id_producto').order_by('pk'))
+    resultado['detalles'] = [dict(id_detalle_publicacion=d.id_detalle_publicacion_id,
+        nombre=nombre_opcion(d.id_detalle_publicacion), solicitada=d.cantidad_solicitada_detalle_pedido,
+        confirmada=d.cantidad_confirmada_detalle_pedido, precio=str(d.precio_unitario_detalle_pedido)) for d in detalles]
+    # No se devuelven hashes ni secretos.
+    resultado['total'] = str(sum((d.precio_unitario_detalle_pedido *
+        (d.cantidad_confirmada_detalle_pedido if p.fecha_confirmacion_pedido else d.cantidad_solicitada_detalle_pedido)
+        for d in detalles), start=0))
+    c = Contrapropuestas.objects.filter(id_pedido=p).first()
+    resultado['contrapropuesta'] = None
+    if c:
+        filas = DetalleContrapropuesta.objects.filter(id_contrapropuesta=c).select_related(
+            'id_detalle_publicacion__id_variante_producto','id_detalle_publicacion__id_publicacion__id_producto').order_by('pk')
+        resultado['contrapropuesta'] = dict(estado=c.estado_contrapropuesta, observacion=c.observacion_contrapropuesta or '',
+            respuesta=c.respuesta_contrapropuesta or '', detalles=[dict(id_detalle_publicacion=d.id_detalle_publicacion_id,
+                nombre=nombre_opcion(d.id_detalle_publicacion), cantidad=d.cantidad_autorizada_detalle_contrapropuesta,
+                precio=str(d.id_detalle_publicacion.precio_detalle_publicacion)) for d in filas])
+    resultado['historial'] = list(HistorialEstadosPedido.objects.filter(id_pedido=p).order_by('pk').values(
+        'id_estado_pedido_nuevo__nombre_estado_pedido','fecha_historial_estado_pedido'))
+    if vendedor and resultado['estado'] == 'Pendiente':
+        opciones = DetallePublicacion.objects.filter(id_publicacion=p.id_publicacion,estado_detalle_publicacion=True).select_related(
+            'id_variante_producto','id_publicacion__id_producto').order_by('pk')
+        resultado['opciones'] = [dict(id_detalle_publicacion=d.pk,nombre=nombre_opcion(d),
+            precio=str(d.precio_detalle_publicacion)) for d in opciones]
+    return resultado
+
+
+def listado(usuario, vendedor, pagina):
+    qs = pedidos_de(usuario, vendedor).order_by('-pk')
+    return {'total': qs.count(), 'pagina': pagina, 'tam': TAM_PAGINA,
+        'resultados': [resumen(p) for p in qs[(pagina-1)*TAM_PAGINA:pagina*TAM_PAGINA]]}
+
+
+def actor_historial(pedido, usuario):
+    h = HistorialEstadosPedido.objects.filter(id_pedido=pedido).order_by('-pk').first()
+    if h and h.id_usuario_id is None:
+        HistorialEstadosPedido.objects.filter(pk=h.pk).update(id_usuario=usuario)
+
+
+def estado(nombre):
+    return EstadosPedido.objects.get(nombre_estado_pedido=nombre,estado_estado_pedido=True)
+
+
+def error_bd(exc):
+    # No entregar SQL, detalles internos ni secretos al navegador.
+    codigo = getattr(exc.__cause__, 'sqlstate', '')
+    if codigo in ('P0001','23505','23514','23503','22003','40001','40P01'):
+        raise ValidationError('Operación no permitida: revisa el estado, las cantidades y los plazos del pedido.') from exc
+    raise exc
+
+
+@transaction.atomic
+def crear_pedido(usuario, datos):
+    try:
+        # Mismo orden de bloqueo que los procedimientos: publicación antes de pedido.
+        pub = Publicaciones.objects.select_for_update().filter(pk=datos['id_publicacion']).first()
+        if not pub:
+            raise NotFound('Publicación no encontrada.')
+        if pub.id_producto.id_negocio.id_usuario_id == usuario.pk:
+            raise ValidationError('No puedes comprar en tu propio negocio.')
+        cantidades = {i['id_detalle_publicacion']:i['cantidad'] for i in datos['cantidades']}
+        filas = list(DetallePublicacion.objects.filter(id_publicacion=pub,
+            pk__in=cantidades,estado_detalle_publicacion=True))
+        if len(filas) != len(cantidades):
+            raise ValidationError('Las opciones no corresponden a esta publicación o ya no están activas.')
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT unibite.fn_validar_cantidad_pedido(%s,%s)',[pub.pk,sum(cantidades.values())])
+            if not cursor.fetchone()[0]:
+                raise ValidationError('El plazo venció o la cantidad supera la disponibilidad.')
+        p = Pedidos.objects.create(id_usuario=usuario,id_publicacion=pub,id_estado_pedido=estado('Pendiente'),
+            observacion_pedido=datos['observacion'])
+        DetallePedido.objects.bulk_create([DetallePedido(id_pedido=p,id_detalle_publicacion=f,
+            cantidad_solicitada_detalle_pedido=cantidades[f.pk],precio_unitario_detalle_pedido=f.precio_detalle_publicacion)
+            for f in filas])
+        actor_historial(p,usuario)
+        return detalle(p)
+    except DatabaseError as exc:
+        error_bd(exc)

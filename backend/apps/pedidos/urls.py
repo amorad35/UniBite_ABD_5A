@@ -1,3 +1,9 @@
-"""Rutas API pendientes; no conectadas a config.urls."""
+from django.urls import path
+from . import views
 
-urlpatterns = []
+urlpatterns = [
+    path('comprador/pedidos/', views.comprador),
+    path('comprador/pedidos/<int:id_pedido>/', views.detalle_comprador),
+    path('emprendedor/pedidos/', views.vendedor),
+    path('emprendedor/pedidos/<int:id_pedido>/', views.detalle_vendedor),
+]
