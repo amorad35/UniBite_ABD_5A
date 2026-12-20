@@ -14,6 +14,7 @@ urlpatterns = [
     path('api/', include('apps.emprendimientos.urls')),
     path('api/', include('apps.notificaciones.urls')),
     path('api/', include('apps.resenas.urls')),
+    path('api/', include('apps.auditoria.urls')),
 ]
 
 # Solo para el servidor de desarrollo local.
@@ -21,6 +22,8 @@ if settings.DEBUG:
     urlpatterns += [
         re_path(r'^media/productos/(?P<path>[0-9a-f]{32}\.jpg)$', serve,
                 {'document_root': FRONTEND_DIR.parents[1] / 'uploads' / 'productos'}),
+        re_path(r'^media/lugares/(?P<path>[0-9a-f]{32}\.jpg)$', serve,
+                {'document_root': FRONTEND_DIR.parents[1] / 'uploads' / 'lugares'}),
         path('', serve, {'document_root': FRONTEND_DIR, 'path': 'index.html'}),
         *[
             path(page, serve, {'document_root': FRONTEND_DIR, 'path': page})
