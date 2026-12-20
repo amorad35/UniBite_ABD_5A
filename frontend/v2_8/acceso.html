@@ -45,8 +45,22 @@
         </div>
         <label class="campo"><span>Correo principal</span><input type="email" name="correo" required autocomplete="email"><small>Recibirás un código para activar tu cuenta.</small></label>
         <div class="fila-campos">
-          <label class="campo"><span>Contraseña</span><input type="password" name="contrasena" minlength="8" required autocomplete="new-password"><small>Mínimo 8 caracteres.</small></label>
-          <label class="campo"><span>Repetir contraseña</span><input name="repetir" type="password" required autocomplete="new-password"></label>
+          <label class="campo">
+            <span>Contraseña</span>
+            <span class="clave">
+              <input type="password" name="contrasena" minlength="8" required autocomplete="new-password">
+              <button type="button" class="ver-clave" aria-label="Mostrar contraseña">👁</button>
+            </span>
+            <small>Mínimo 8 caracteres.</small>
+          </label>
+
+          <label class="campo">
+            <span>Repetir contraseña</span>
+            <span class="clave">
+              <input type="password" name="repetir" required autocomplete="new-password">
+              <button type="button" class="ver-clave" aria-label="Mostrar contraseña">👁</button>
+            </span>
+          </label>
         </div>
         <label class="campo"><span>Teléfono de contacto (opcional)</span><input name="telefono" type="tel" maxlength="20" autocomplete="tel"></label><div id="legales"></div>
         <p class="error-campo" id="error-registro" role="alert"></p>

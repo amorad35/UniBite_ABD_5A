@@ -40,6 +40,7 @@
       (b.onclick = () => {
         const i = b.previousElementSibling;
         i.type = i.type === 'password' ? 'text' : 'password';
+        b.setAttribute('aria-label', i.type === 'password' ? 'Mostrar contraseña' : 'Ocultar contraseña');
       }),
   );
 
