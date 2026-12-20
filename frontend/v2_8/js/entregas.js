@@ -99,34 +99,57 @@ const EntregasReal = (() => {
     await cargar();
   }
 
-  function resumen(raiz,d,datos,volver,alCambiar){
-    raiz.innerHTML=`<div class="tarjeta"><h3>Pedido verificado</h3><p><b>${E(d.codigo_pedido)} · ${E(d.comprador)}</b></p><p>${E(d.titulo)} · ${E(d.lugar)}</p><ul class="lista-simple">${d.detalles.filter(x=>x.confirmada>0).map(x=>`<li>${x.confirmada} × ${E(x.nombre)}</li>`).join('')}</ul>
-      <p><b>Total: ${UB.dinero(d.total)}</b></p><p>${UB.estado(d.estado)} · ${textoPago(d)}</p>
+  function resumen(d,datos,volver,alCambiar){
+    const filas=d.detalles.filter(x=>x.confirmada>0).map(x=>`<tr><td>${E(x.nombre)}</td><td>${E(x.confirmada)}</td><td>${UB.dinero(x.precio)}</td></tr>`).join('');
+    const historial=(d.historial||[]).map(h=>`<li><b>${E(h.id_estado_pedido_nuevo__nombre_estado_pedido)}</b><br><small class="texto-suave">${UB.fecha(h.fecha_historial_estado_pedido)}</small></li>`).join('');
+    const html=`<div class="verificado-aviso">✓ Credencial verificada</div>
+      <h3>${E(d.comprador)}</h3><p>${E(d.titulo)} · ${UB.estado(d.estado)}<br>📍 ${E(d.lugar)} · ${UB.fecha(d.fecha_entrega)}</p>
+      <h3>Productos a entregar</h3><div class="pedido-tabla"><table class="tabla"><thead><tr><th>Opción</th><th>Cantidad</th><th>Precio unitario</th></tr></thead><tbody>${filas}</tbody></table></div>
+      <p><b>Total confirmado: ${UB.dinero(d.total)}</b></p>
+      <details class="mas"><summary>Historial del pedido</summary><ul class="linea-tiempo">${historial}</ul></details>
       ${d.plazo_retiro_vencido?'<p class="texto-suave">El plazo terminó; todavía puede entregarse mientras siga confirmado.</p>':''}
-      ${d.pagado?'':bloquePago(d)}<p id="error-confirmar-real" class="error-campo" role="alert"></p>
-      <div class="herramientas"><button type="button" class="btn btn-borde" data-volver-verificar>Volver</button><button type="button" class="btn btn-accion" data-confirmar-entrega ${d.pagado?'':'disabled'}>Confirmar entrega</button></div></div>`;
-    $('[data-volver-verificar]',raiz).onclick=volver;
-    controlesPago(raiz,d,nuevo=>{alCambiar?.();resumen(raiz,nuevo,datos,volver,alCambiar);});
-    const b=$('[data-confirmar-entrega]',raiz);
+      <section class="pago-resumen"><h3>Pago del pedido</h3>${d.pagado?`<div class="verificado-aviso">${textoPago(d)}</div>`:bloquePago(d)}</section>
+      <p id="error-confirmar-real" class="error-campo" role="alert"></p>`;
+    const pie=`<button type="button" class="btn btn-borde" data-volver-verificar>Volver</button><button type="button" class="btn btn-accion" data-confirmar-entrega ${d.pagado?'':'disabled'}>Confirmar entrega</button>`;
+    const {el,cerrar}=UB.cajon({titulo:'Resumen del pedido · '+E(d.codigo_pedido),html,pie});
+    $('[data-volver-verificar]',el).onclick=()=>{cerrar();volver();};
+    controlesPago(el,d,nuevo=>{alCambiar?.();resumen(nuevo,datos,volver,alCambiar);});
+    const b=$('[data-confirmar-entrega]',el);
     b.onclick=async()=>{
       b.disabled=true;
       try{
-        const r=await UB.api('/emprendedor/entregas/confirmar/',{metodo:'POST',datos});
-        UB.aviso('Entrega confirmada.');alCambiar?.();
-        raiz.innerHTML=`<div class="tarjeta"><h3>Entrega confirmada</h3><p>${E(r.pedido.codigo_pedido)} · ${UB.estado(r.pedido.estado)}</p><button class="btn btn-borde" data-volver-verificar>Volver</button></div>`;
-        $('[data-volver-verificar]',raiz).onclick=volver;
-      }catch(e){$('#error-confirmar-real',raiz).textContent=e.message;b.disabled=false;}
+        await UB.api('/emprendedor/entregas/confirmar/',{metodo:'POST',datos});
+        UB.aviso('Entrega confirmada.');alCambiar?.();cerrar();volver();
+      }catch(e){$('#error-confirmar-real',el).textContent=e.message;b.disabled=false;}
     };
   }
 
   /* Cámara solamente tras el clic del usuario. Se detiene al cerrar, navegar,
      elegir PIN o terminar la lectura; no se envían imágenes al servidor. */
   function verificador(raiz,codigo='',alCambiar=()=>{},volverExterno=null){
-    raiz.innerHTML=`<div class="tarjeta"><div class="ub-tabs" role="group" aria-label="Método de verificación"><button class="chip activo" type="button" data-metodo="qr" aria-pressed="true">Escanear QR</button><button class="chip" type="button" data-metodo="manual" aria-pressed="false">Ingresar PIN</button></div>
+    raiz.innerHTML=`<div class="tarjeta"><div class="ub-tabs" role="group" aria-label="Método de verificación"><button class="chip activo" type="button" data-metodo="qr" aria-pressed="true">Escanear QR</button><button class="chip" type="button" data-metodo="manual" aria-pressed="false">Pedido + PIN</button></div>
       <form id="f-entrega-real"><div data-panel-real="qr"><label class="campo"><span>Texto del QR</span><input name="qr" autocomplete="off" placeholder="UNIBITE:UB-…"></label><button type="button" id="camara-real" class="btn btn-sm btn-borde">Escanear con cámara</button> <label class="btn btn-sm btn-borde">Leer foto<input type="file" id="foto-qr-real" accept="image/*" hidden></label><video id="visor-real" playsinline muted hidden></video><p id="estado-camara-real" class="texto-suave" role="status">Enfoca el QR del comprador.</p></div>
-      <div data-panel-real="manual" hidden><label class="campo"><span>Código del pedido</span><input name="codigo_pedido" maxlength="9" value="${E(codigo)}" placeholder="UB-XXXXXX" autocomplete="off"></label><label class="campo"><span>PIN de 6 dígitos</span><input name="pin" maxlength="6" inputmode="numeric" autocomplete="off"></label></div>
+      <div data-panel-real="manual" hidden><label class="campo"><span>Código del pedido</span><input name="codigo_pedido" maxlength="9" value="${E(codigo)}" placeholder="UB-XXXXXX" autocomplete="off"></label><fieldset class="entrega-pin"><legend>PIN de 6 dígitos</legend><div class="entrega-pin-casillas">${Array.from({length:6},(_,i)=>`<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="Dígito ${i+1} del PIN" placeholder="•" data-pin-digito>`).join('')}</div><input type="hidden" name="pin"></fieldset></div>
       <p id="error-verificar-real" class="error-campo" role="alert"></p><div class="herramientas">${volverExterno?'<button class="btn btn-borde" type="button" data-volver-forma>Volver</button>':''}<button class="btn btn-accion" id="verificar-real">Verificar QR</button></div></form></div>`;
     const f=$('#f-entrega-real',raiz),video=$('#visor-real',raiz),cam=$('#camara-real',raiz),info=$('#estado-camara-real',raiz),error=$('#error-verificar-real',raiz);
+    const digitos=[...raiz.querySelectorAll('[data-pin-digito]')];
+    function sincronizarPin(){f.elements.pin.value=digitos.map(x=>x.value).join('');}
+    function distribuirPin(texto,inicio){
+      const numeros=texto.replace(/\D/g,'').slice(0,6-inicio);
+      for(let j=0;j<numeros.length;j++)digitos[inicio+j].value=numeros[j];
+      sincronizarPin();
+      if(numeros.length)digitos[Math.min(inicio+numeros.length,digitos.length-1)].focus();
+    }
+    digitos.forEach((input,i)=>{
+      input.addEventListener('input',()=>{const valor=input.value.replace(/\D/g,'');input.value=valor.slice(-1);sincronizarPin();if(input.value&&i<5)digitos[i+1].focus();});
+      input.addEventListener('paste',e=>{e.preventDefault();distribuirPin(e.clipboardData.getData('text'),i);});
+      input.addEventListener('keydown',e=>{
+        if(e.key==='Backspace'&&!input.value&&i>0){e.preventDefault();digitos[i-1].value='';digitos[i-1].focus();sincronizarPin();}
+        else if(e.key==='ArrowLeft'&&i>0){e.preventDefault();digitos[i-1].focus();}
+        else if(e.key==='ArrowRight'&&i<5){e.preventDefault();digitos[i+1].focus();}
+      });
+      input.addEventListener('focus',()=>input.select());
+    });
     let metodo='qr',stream=null,ciclo=0,timer=null,ocupado=false,obs;
     const cajon=raiz.closest('.cajon');
     const activo=()=>f.isConnected&&(!cajon||cajon.classList.contains('abierto'));
@@ -153,6 +176,12 @@ const EntregasReal = (() => {
       raiz.querySelectorAll('[data-panel-real]').forEach(x=>x.hidden=x.dataset.panelReal!==metodo);
       $('#verificar-real',raiz).textContent=metodo==='qr'?'Verificar QR':'Verificar PIN';
     });
+    raiz.usarPedido=valor=>{
+      if(ocupado)return;
+      raiz.querySelector('[data-metodo="manual"]').click();
+      f.elements.codigo_pedido.value=valor;
+      digitos.forEach(input=>input.value='');sincronizarPin();digitos[0].focus();
+    };
     cam.onclick=async()=>{
       if(stream){detener();info.textContent='Escaneo detenido.';return;}
       if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.BarcodeDetector){info.textContent='Cámara o lector QR no disponible. Usa HTTPS o localhost con un navegador compatible, pega el texto QR o utiliza el PIN.';return;}
@@ -198,14 +227,39 @@ const EntregasReal = (() => {
       try{
         const r=await UB.api('/emprendedor/entregas/verificar/',{metodo:'POST',datos});
         if(!activo())return;
-        cerrar();resumen(raiz,r.pedido,datos,()=>verificador(raiz,codigo,alCambiar,volverExterno),alCambiar);
+        cerrar();
+        const volver=()=>{
+          if(cajon){const {el}=UB.cajon({titulo:'Validar · '+E(codigo),html:'<div id="verificador-real"></div>'});verificador($('#verificador-real',el),codigo,alCambiar,volverExterno);}
+        };
+        if(!cajon)verificador(raiz,codigo,alCambiar,volverExterno);
+        resumen(r.pedido,datos,volver,alCambiar);
       }catch(e){if(activo()){error.textContent=e.message;ocupado=false;b.disabled=false;}}
     };
   }
 
   function pantalla(vista){
-    vista.innerHTML='<div class="vista-cab"><div><h1>Validar entrega</h1><p>Verifica el PIN o QR y revisa el pedido antes de entregarlo.</p></div></div><div id="verificador-real"></div>';
-    verificador($('#verificador-real',vista));
+    vista.innerHTML=`<div class="vista-cab"><div><h1>Validar entrega</h1><p>Verifica el PIN o QR y revisa el pedido antes de entregarlo.</p></div></div>
+      <div class="entrega-columnas"><div id="verificador-real"></div><section class="tarjeta entregas-pendientes"><div class="pendientes-cab"><h3>Entregas pendientes</h3><button type="button" class="btn btn-sm btn-borde" data-actualizar-pendientes>Actualizar</button></div><div data-lista-pendientes aria-live="polite">Cargando…</div><div class="pendientes-paginacion" hidden><button type="button" class="btn btn-sm btn-borde" data-pendientes-anterior>Anterior</button><span data-pendientes-pagina></span><button type="button" class="btn btn-sm btn-borde" data-pendientes-siguiente>Siguiente</button></div></section></div>`;
+    const raiz=$('#verificador-real',vista),lista=$('[data-lista-pendientes]',vista),paginacion=$('.pendientes-paginacion',vista);
+    let pagina=1,version=0;
+    async function pendientes(){
+      const turno=++version;
+      try{
+        const d=await UB.api('/emprendedor/pedidos/?'+new URLSearchParams({estado:'Confirmado',pagina}));
+        if(turno!==version||!lista.isConnected)return;
+        pagina=d.pagina;const paginas=Math.max(1,Math.ceil(d.total/d.tam));
+        lista.innerHTML=d.resultados.length?`<ul class="pendientes-lista">${d.resultados.map(p=>`<li><div><b>${E(p.codigo_pedido)}</b> · ${E(p.comprador)}<br><small>${E(p.titulo)} · ${UB.fecha(p.fecha_entrega)} · ${E(p.lugar)}</small></div><button type="button" class="btn btn-sm btn-borde" data-usar-pedido="${E(p.codigo_pedido)}">Usar</button></li>`).join('')}</ul>`:'<p class="texto-suave">No hay pedidos confirmados por entregar.</p>';
+        lista.querySelectorAll('[data-usar-pedido]').forEach(b=>b.onclick=()=>raiz.usarPedido?.(b.dataset.usarPedido));
+        paginacion.hidden=paginas<=1;
+        $('[data-pendientes-pagina]',vista).textContent='Página '+pagina+' de '+paginas;
+        $('[data-pendientes-anterior]',vista).disabled=pagina<=1;
+        $('[data-pendientes-siguiente]',vista).disabled=pagina>=paginas;
+      }catch(e){if(turno===version&&lista.isConnected){lista.textContent='No se pudieron cargar las entregas: '+e.message;paginacion.hidden=true;}}
+    }
+    $('[data-actualizar-pendientes]',vista).onclick=pendientes;
+    $('[data-pendientes-anterior]',vista).onclick=()=>{if(pagina>1){pagina--;pendientes();}};
+    $('[data-pendientes-siguiente]',vista).onclick=()=>{pagina++;pendientes();};
+    verificador(raiz,'',pendientes);pendientes();
   }
 
   function abrir(d,alCambiar,volver){

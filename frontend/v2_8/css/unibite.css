@@ -301,6 +301,27 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .confirmar-pago h2 { margin: 0 0 .75rem; font-size: 1.35rem; }
 .confirmar-pago-acciones { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
 
+/* Verificación de entrega: PIN, pedidos pendientes y resumen. */
+.entrega-columnas { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.entrega-pin { border: 0; padding: 0; margin: 0 0 1rem; min-width: 0; }
+.entrega-pin legend { font-weight: 600; margin-bottom: .5rem; }
+.entrega-pin-casillas { display: grid; grid-template-columns: repeat(6, minmax(0, 3rem)); gap: .45rem; }
+.entrega-pin-casillas input { width: 100%; min-width: 0; height: 3.2rem; text-align: center; border: 1.5px solid var(--linea); border-radius: 9px; font: 700 1.25rem var(--f-texto); background: var(--papel); color: var(--tinta); }
+.entrega-pin-casillas input:focus { border-color: var(--bosque); }
+.pendientes-cab { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.pendientes-cab h3 { margin: 0; }
+.pendientes-lista { padding: 0; margin: .5rem 0 0; list-style: none; }
+.pendientes-lista li { display: flex; align-items: center; justify-content: space-between; gap: .7rem; padding: .8rem 0; border-bottom: 1px dashed var(--linea); }
+.pendientes-lista li > div { min-width: 0; overflow-wrap: anywhere; }
+.pendientes-lista small { color: var(--gris); }
+.pendientes-paginacion { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.pendientes-paginacion[hidden] { display: none; }
+.verificado-aviso { background: #edf5e9; color: var(--bosque); border: 1px solid #70a781; border-radius: 10px; padding: .8rem; margin-bottom: 1rem; }
+.pago-resumen { border: 1px solid var(--linea); border-radius: 12px; padding: .9rem; margin-top: 1rem; }
+.pago-resumen h3 { margin-top: 0; }
+.pago-resumen .verificado-aviso { margin-bottom: 0; }
+@media (max-width: 780px) { .entrega-columnas { grid-template-columns: minmax(0, 1fr); } }
+
 /* Historial de pedidos como línea de tiempo, según el diseño V3.3. */
 .linea-tiempo { list-style: none; padding: 0; margin: .5rem 0 0; border-left: 3px solid var(--linea); }
 .linea-tiempo li { position: relative; padding: 0 0 .9rem 1.1rem; font-size: .88rem; }
