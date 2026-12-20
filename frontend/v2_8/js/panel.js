@@ -853,6 +853,65 @@
         $('#f-error', f).textContent = 'Elige al menos una opción.';
         return;
       }
+
+      if (pasos[i].titulo === 'Alimentos') {
+        const campos = [
+          ['ingredientes_producto', 'ingredientes'],
+          ['alergenos_producto', 'alérgenos'],
+          ['conservacion_producto', 'conservación'],
+        ];
+        const faltantes = campos.filter(
+          ([nombre]) => !f.elements[nombre].value.trim()
+        );
+
+        if (faltantes.length) {
+          const dialogo = document.createElement('dialog');
+          dialogo.className = 'dialogo-alimentos';
+          dialogo.setAttribute('aria-labelledby', 'titulo-alimentos');
+
+          dialogo.innerHTML = `
+            <h2 id="titulo-alimentos">Información pendiente</h2>
+            <p id="mensaje-alimentos"></p>
+            <div class="acciones-alimentos">
+              <button type="button" class="btn btn-borde" data-completar>
+                Completar datos
+              </button>
+              <button type="button" class="btn btn-accion" data-continuar>
+                Continuar
+              </button>
+            </div>
+          `;
+
+          dialogo.querySelector('#mensaje-alimentos').textContent =
+            `No añadiste: ${faltantes.map(([, etiqueta]) => etiqueta).join(', ')}. ¿Deseas continuar?`;
+
+          dialogo.querySelector('[data-completar]').onclick = () => {
+            dialogo.close('completar');
+          };
+
+          dialogo.querySelector('[data-continuar]').onclick = () => {
+            dialogo.close('continuar');
+          };
+
+          dialogo.addEventListener('close', () => {
+            const continuar = dialogo.returnValue === 'continuar';
+            dialogo.remove();
+
+            if (continuar) {
+              i++;
+              pintar();
+            } else {
+              f.elements[faltantes[0][0]].focus();
+            }
+          }, { once: true });
+
+          document.body.appendChild(dialogo);
+          dialogo.showModal();
+          dialogo.querySelector('[data-completar]').focus();
+          return;
+        }
+      }
+
       i++;
       pintar();
     };

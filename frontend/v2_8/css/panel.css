@@ -164,3 +164,29 @@
 .paginacion-pedidos { margin-top:auto; padding-top:1.25rem; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:.75rem; }
 .paginacion-pedidos[hidden] { display:none; }
 #buscar-pedidos { flex:1; min-width: min(100%, 220px); max-width:420px; }
+
+.dialogo-alimentos {
+  width: min(90vw, 480px);
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 16px;
+  background: var(--papel);
+  color: var(--tinta);
+  box-shadow: var(--sombra);
+}
+
+.dialogo-alimentos::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.dialogo-alimentos h2 {
+  margin: 0 0 0.75rem;
+}
+
+.acciones-alimentos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
