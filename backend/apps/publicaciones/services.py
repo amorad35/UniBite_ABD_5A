@@ -83,6 +83,12 @@ def detalle_publicacion(id_publicacion):
         JOIN unibite.modalidades_pago m USING (id_modalidad_pago)
         WHERE nm.id_negocio = %s AND nm.estado_negocio_modalidad_pago AND m.estado_modalidad_pago
         ORDER BY m.nombre_modalidad_pago''', [p['id_negocio']])
+    from apps.resenas.models import ResenasProductos
+    from django.db.models import Avg, Count
+    resenas=ResenasProductos.objects.filter(id_pedido__id_publicacion__id_producto_id=p['id_producto'],
+        id_pedido__id_estado_pedido__nombre_estado_pedido='Entregado',estado_resena_producto=True)
+    p['calificaciones']=resenas.aggregate(promedio=Avg('calificacion_resena_producto'),total=Count('pk'))
+    p['resenas']=list(resenas.order_by('-pk').values('calificacion_resena_producto','comentario_resena_producto')[:10])
     return p
 
 

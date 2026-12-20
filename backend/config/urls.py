@@ -12,6 +12,8 @@ urlpatterns = [
     path('api/', include('apps.productos.urls')),
     path('api/', include('apps.pedidos.urls')),
     path('api/', include('apps.emprendimientos.urls')),
+    path('api/', include('apps.notificaciones.urls')),
+    path('api/', include('apps.resenas.urls')),
 ]
 
 # Solo para el servidor de desarrollo local.

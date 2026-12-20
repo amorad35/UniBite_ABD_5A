@@ -1,3 +1,3 @@
-"""Rutas API pendientes; no conectadas a config.urls."""
-
-urlpatterns = []
+from django.urls import path
+from .views import bandeja
+urlpatterns=[path('auth/avisos/',bandeja)]
