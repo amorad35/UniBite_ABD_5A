@@ -95,18 +95,37 @@ const PedidosReal = (() => {
     const base=vendedor?'/emprendedor/pedidos/':'/comprador/pedidos/';
     const ruta=vendedor?'#/pedidos':'#/mis-pedidos';
     let pagina=1,version=0;
+    const estados=['Pendiente','Contrapropuesta pendiente','Confirmado','Cancelación solicitada','Cancelado','Rechazado','Expirado','Entregado','No retirado'];
+    vista.classList.add('vista-pedidos-real');
+    vista.innerHTML=`<div class="vista-cab"><div><h1>${vendedor?'Pedidos recibidos':'Mis pedidos'}</h1><p id="resumen-pedidos" aria-live="polite"></p></div><button class="btn btn-borde" id="actualizar-pedidos">Actualizar</button></div>
+      <form class="herramientas" id="filtros-pedidos"><input type="search" class="control" maxlength="150" id="buscar-pedidos" aria-label="Buscar pedidos" placeholder="Buscar código, publicación o negocio"><select class="control" id="estado-pedidos" aria-label="Estado"><option value="curso" ${vendedor?'':'selected'}>En curso</option>${estados.map(e=>`<option>${E(e)}</option>`).join('')}<option value="" ${vendedor?'selected':''}>Todos los pedidos</option></select><button class="btn btn-borde" type="submit">Buscar</button></form>
+      <div id="resultados-pedidos" aria-live="polite"></div><div class="paginacion-pedidos" id="paginacion-pedidos" hidden><button class="btn btn-borde" id="prev-pedidos">Anterior</button><span id="pagina-pedidos"></span><button class="btn btn-borde" id="next-pedidos">Siguiente</button></div>`;
+    const $=sel=>vista.querySelector(sel);
+    const raiz=$('#resultados-pedidos');
+    let q='',estado=$('#estado-pedidos').value;
     const render=async()=>{
+      if(!raiz.isConnected)return;
       const turno=++version;
       try{
-        const d=await UB.api(base+'?pagina='+pagina);
-        if(turno!==version||location.hash!==ruta)return;
-        vista.innerHTML=`<div class="vista-cab"><div><h1>${vendedor?'Pedidos recibidos':'Mis pedidos'}</h1><p>${d.total} pedido(s) · Página ${pagina}</p></div><button class="btn btn-borde" id="actualizar-pedidos">Actualizar</button></div><div class="tabla-caja"><table class="tabla gestion"><thead><tr><th>Pedido</th><th>Estado</th><th>Entrega</th><th></th></tr></thead><tbody>${d.resultados.map(p=>`<tr><td data-etiqueta="Pedido"><b>${E(p.codigo_pedido)}</b><br>${E(p.titulo)}<small> · ${E(vendedor?p.comprador:p.negocio)}</small></td><td data-etiqueta="Estado">${UB.estado(p.estado)}</td><td data-etiqueta="Entrega">${UB.fecha(p.fecha_entrega)}</td><td><button class="btn btn-sm" data-pedido-real="${E(p.id_pedido)}">Ver detalle</button></td></tr>`).join('')}</tbody></table></div>${d.resultados.length?'':'<p class="vacio">Todavía no hay pedidos.</p>'}<div class="herramientas"><button class="btn btn-borde" id="prev-pedidos" ${pagina===1?'disabled':''}>Anterior</button><button class="btn btn-borde" id="next-pedidos" ${pagina*d.tam>=d.total?'disabled':''}>Siguiente</button></div>`;
-        vista.querySelector('#actualizar-pedidos').onclick=render;
-        vista.querySelector('#prev-pedidos').onclick=()=>{pagina--;render();};
-        vista.querySelector('#next-pedidos').onclick=()=>{pagina++;render();};
+        const d=await UB.api(base+'?'+new URLSearchParams({pagina,q,estado}));
+        if(turno!==version||location.hash!==ruta||!raiz.isConnected)return;
+        pagina=d.pagina;
+        const paginas=Math.max(1,Math.ceil(d.total/d.tam));
+        $('#resumen-pedidos').textContent=d.total+' pedido(s)';
+        $('#resultados-pedidos').innerHTML=d.resultados.length?`<div class="tabla-caja"><table class="tabla gestion"><thead><tr><th>N.º</th><th>Publicación</th><th>Entrega</th><th>Estado</th><th>Total</th><th>Acciones</th></tr></thead><tbody>${d.resultados.map(p=>`<tr><td data-etiqueta="N.º"><b>${E(p.codigo_pedido)}</b></td><td data-etiqueta="Publicación">${E(p.titulo)}<br><small>${E(vendedor?p.comprador:p.negocio)}</small></td><td data-etiqueta="Entrega">${UB.fecha(p.fecha_entrega)}<br><small>${E(p.lugar)}</small></td><td data-etiqueta="Estado">${UB.estado(p.estado)}</td><td data-etiqueta="Total">${UB.dinero(p.total)}</td><td data-etiqueta="Acciones"><button class="btn btn-sm" data-pedido-real="${E(p.id_pedido)}">Ver detalle</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="vacio">No hay pedidos que coincidan.</p>';
+        $('#paginacion-pedidos').hidden=paginas<=1;
+        $('#pagina-pedidos').textContent='Página '+pagina+' de '+paginas;
+        $('#prev-pedidos').disabled=pagina<=1;
+        $('#next-pedidos').disabled=pagina>=paginas;
         vista.querySelectorAll('[data-pedido-real]').forEach(b=>b.onclick=()=>abrir(b.dataset.pedidoReal,vendedor,render));
-      }catch(e){if(location.hash===ruta)vista.innerHTML=`<p class="vacio">${E(e.message)}</p>`;}
+      }catch(e){if(turno===version&&location.hash===ruta&&raiz.isConnected){$('#resultados-pedidos').innerHTML=`<p class="vacio">${E(e.message)}</p>`;$('#paginacion-pedidos').hidden=true;}}
     };
+    function filtrar(){q=$('#buscar-pedidos').value.trim();estado=$('#estado-pedidos').value;pagina=1;render();}
+    $('#filtros-pedidos').onsubmit=e=>{e.preventDefault();filtrar();};
+    $('#estado-pedidos').onchange=filtrar;
+    $('#actualizar-pedidos').onclick=render;
+    $('#prev-pedidos').onclick=()=>{if(pagina>1){pagina--;render();}};
+    $('#next-pedidos').onclick=()=>{pagina++;render();};
     return render();
   }
   return {contador,conectarContadores,leer,calcular,mostrar,panel};

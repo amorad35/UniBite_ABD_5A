@@ -27,6 +27,10 @@ class PedidoEntrada(serializers.Serializer):
 
 class FiltroPedidos(serializers.Serializer):
     pagina = serializers.IntegerField(min_value=1, max_value=100000, default=1)
+    q = serializers.CharField(max_length=150, allow_blank=True, required=False, default='')
+    estado = serializers.ChoiceField(choices=['curso', 'Pendiente', 'Contrapropuesta pendiente',
+        'Confirmado', 'Cancelación solicitada', 'Cancelado', 'Rechazado', 'Expirado', 'Entregado',
+        'No retirado'], allow_blank=True, default='', required=False)
 
 
 class AccionVendedor(serializers.Serializer):

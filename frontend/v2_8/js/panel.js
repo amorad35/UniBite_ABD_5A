@@ -19,6 +19,7 @@
     if (!admin) {
       const emp = modoCuenta(yo) === 'Emprendedor';
       if (!emp) {
+        document.body.classList.add('personal');
         $('#menu').innerHTML = '<div class="grupo-menu"><h4>Comprador</h4><a href="#/mis-pedidos" class="lateral-link activo">Mis pedidos</a></div>';
         if(location.hash!=='#/mis-pedidos')history.replaceState(null,'','#/mis-pedidos');
         $('#migas').textContent='UniBite / Mis pedidos';
@@ -162,6 +163,7 @@
       };
       const navegarReal=async()=>{
         const ruta=location.hash==='#/pedidos'?'pedidos':location.hash==='#/publicaciones'?'publicaciones':'productos';
+        vista.classList.remove('vista-pedidos-real');
         $('#menu').querySelectorAll('[data-real]').forEach(a=>a.classList.toggle('activo',a.dataset.real===ruta));
         $('#migas').textContent='UniBite / '+(ruta==='productos'?'Mis productos':ruta==='pedidos'?'Pedidos recibidos':'Publicaciones');
         $('#lateral').classList.remove('abierto');

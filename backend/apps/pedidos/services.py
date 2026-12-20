@@ -1,6 +1,7 @@
 """Solicitudes reales: ORM, precios de la publicación y transacciones PostgreSQL."""
 from django.db import connection, transaction, DatabaseError
 from django.utils import timezone
+from django.db.models import Q
 from rest_framework.exceptions import ValidationError, NotFound
 from apps.publicaciones.models import Publicaciones, DetallePublicacion
 from .models import Pedidos, DetallePedido, EstadosPedido, Contrapropuestas, DetalleContrapropuesta, HistorialEstadosPedido
@@ -73,10 +74,31 @@ def detalle(p, vendedor=False):
     return resultado
 
 
-def listado(usuario, vendedor, pagina):
+def listado(usuario, vendedor, pagina, q='', estado=''):
     qs = pedidos_de(usuario, vendedor).order_by('-pk')
-    return {'total': qs.count(), 'pagina': pagina, 'tam': TAM_PAGINA,
-        'resultados': [resumen(p) for p in qs[(pagina-1)*TAM_PAGINA:pagina*TAM_PAGINA]]}
+    if estado == 'curso':
+        qs = qs.filter(id_estado_pedido__estado_final_estado_pedido=False)
+    elif estado:
+        qs = qs.filter(id_estado_pedido__nombre_estado_pedido=estado)
+    if q:
+        campos = (Q(codigo_pedido__icontains=q) | Q(id_publicacion__titulo_publicacion__icontains=q)
+                  | Q(id_publicacion__id_producto__nombre_producto__icontains=q)
+                  | Q(id_publicacion__id_producto__id_negocio__nombre_negocio__icontains=q))
+        if vendedor:
+            campos |= (Q(id_usuario__id_persona__nombres_persona__icontains=q) |
+                       Q(id_usuario__id_persona__apellidos_persona__icontains=q))
+        qs = qs.filter(campos)
+    total = qs.count()
+    pagina = min(pagina, max(1, (total + TAM_PAGINA - 1) // TAM_PAGINA))
+    pedidos = list(qs[(pagina-1)*TAM_PAGINA:pagina*TAM_PAGINA])
+    por_id = {p.pk: p for p in pedidos}
+    totales = {p.pk: 0 for p in pedidos}
+    for d in DetallePedido.objects.filter(id_pedido_id__in=por_id):
+        p = por_id[d.id_pedido_id]
+        cantidad = d.cantidad_confirmada_detalle_pedido if p.fecha_confirmacion_pedido else d.cantidad_solicitada_detalle_pedido
+        totales[p.pk] += cantidad * d.precio_unitario_detalle_pedido
+    return {'total': total, 'pagina': pagina, 'tam': TAM_PAGINA,
+        'resultados': [dict(resumen(p), total=str(totales[p.pk])) for p in pedidos]}
 
 
 def actor_historial(pedido, usuario):

@@ -17,7 +17,7 @@ def comprador(request):
         return Response(crear_pedido(request.user.usuario,entrada.validated_data), status=201)
     filtro = FiltroPedidos(data=request.query_params)
     filtro.is_valid(raise_exception=True)
-    return Response(listado(request.user.usuario,False,filtro.validated_data['pagina']))
+    return Response(listado(request.user.usuario,False,**filtro.validated_data))
 
 
 @api_view(['GET'])
@@ -33,7 +33,7 @@ def detalle_comprador(request,id_pedido):
 def vendedor(request):
     filtro = FiltroPedidos(data=request.query_params)
     filtro.is_valid(raise_exception=True)
-    return Response(listado(request.user.usuario,True,filtro.validated_data['pagina']))
+    return Response(listado(request.user.usuario,True,**filtro.validated_data))
 
 
 @api_view(['GET'])

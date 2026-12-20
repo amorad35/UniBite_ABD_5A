@@ -159,3 +159,8 @@
 
 .variedad-resumen { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; padding:.65rem 0; border-bottom:1px solid var(--linea); }
 .variedad-resumen > span { flex:1; min-width:100px; overflow-wrap:anywhere; }
+
+.vista-pedidos-real { display:flex; flex-direction:column; flex:1; min-height:0; }
+.paginacion-pedidos { margin-top:auto; padding-top:1.25rem; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:.75rem; }
+.paginacion-pedidos[hidden] { display:none; }
+#buscar-pedidos { flex:1; min-width: min(100%, 220px); max-width:420px; }

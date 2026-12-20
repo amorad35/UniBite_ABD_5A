@@ -153,3 +153,20 @@ class PedidosTest(TestCase):
     def test_rol_y_sesion_requeridos(self):
         self.assertEqual(self.client.get('/api/comprador/pedidos/').status_code,401)
         self.assertEqual(self.get('emprendedor/pedidos/',self.comprador).status_code,403)
+
+    def test_filtro_busqueda_y_paginacion(self):
+        from unittest.mock import patch
+        a = self.crear()
+        b = self.crear(3)
+        self.assertEqual(self.accion(b, 'rechazar', True).status_code, 200)
+        ruta = 'comprador/pedidos/'
+        with patch('apps.pedidos.services.TAM_PAGINA', 1):
+            r = self.get(ruta + '?pagina=2', self.comprador).json()
+            self.assertEqual(r['resultados'][0]['id_pedido'], a['id_pedido'])
+            filtro = self.get(ruta + '?q=' + a['codigo_pedido'] + '&estado=curso', self.comprador).json()
+            self.assertEqual(filtro['total'], 1)
+            self.assertEqual(filtro['resultados'][0]['total'], '2.40')
+        self.assertEqual(self.get(ruta + '?estado=Rechazado', self.comprador).json()['total'], 1)
+        self.assertEqual(self.get(ruta + '?q=' + a['codigo_pedido'], self.ajeno).json()['total'], 0)
+        self.assertEqual(self.get('emprendedor/pedidos/?q=' + a['codigo_pedido'], self.otro_vendedor).json()['total'], 0)
+        self.assertEqual(self.get(ruta + '?estado=incorrecto', self.comprador).status_code, 400)
