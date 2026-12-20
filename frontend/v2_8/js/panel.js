@@ -19,10 +19,13 @@
     if (!admin) {
       const emp = modoCuenta(yo) === 'Emprendedor';
       if (!emp) {
-        vista.innerHTML = '<div class="tarjeta"><h1>Acceso correcto</h1><p>El panel de este rol todavía no está integrado.</p><a class="btn btn-borde" href="index.html">Volver al inicio</a></div>';
+        $('#menu').innerHTML = '<div class="grupo-menu"><h4>Comprador</h4><a href="#/mis-pedidos" class="lateral-link activo">Mis pedidos</a></div>';
+        if(location.hash!=='#/mis-pedidos')history.replaceState(null,'','#/mis-pedidos');
+        $('#migas').textContent='UniBite / Mis pedidos';
+        await PedidosReal.panel(vista,false);
         return;
       }
-      $('#menu').innerHTML = '<div class="grupo-menu"><h4>Mi negocio</h4><a class="lateral-link activo" href="#/productos" data-real="productos">🥟 Mis productos</a><a class="lateral-link" href="#/publicaciones" data-real="publicaciones">📣 Publicaciones</a></div>';
+      $('#menu').innerHTML = '<div class="grupo-menu"><h4>Mi negocio</h4><a class="lateral-link activo" href="#/productos" data-real="productos">🥟 Mis productos</a><a class="lateral-link" href="#/publicaciones" data-real="publicaciones">📣 Publicaciones</a><a class="lateral-link" href="#/pedidos" data-real="pedidos">Pedidos recibidos</a></div>';
       $('#migas').textContent = 'UniBite / Mis productos';
       const fotosCampos = `<section><label class="campo"><span>Foto principal</span><input type="file" name="imagen" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG o WEBP de hasta 3 MB.</small></label><label class="campo"><span>Fotos adicionales (hasta 3)</span><input type="file" name="fotos_adicionales" accept="image/jpeg,image/png,image/webp" multiple></label><p class="texto-suave">Las fotos pertenecen al producto y se muestran en todas sus publicaciones. Si subes una nueva principal, reemplazarás la galería activa.</p></section>`;
       const archivos = (f) => {
@@ -82,7 +85,7 @@
       const renderProductos = async () => {
         try {
           const d=await UB.api('/emprendedor/productos/');
-          if(location.hash==='#/publicaciones')return;
+          if(location.hash==='#/publicaciones'||location.hash==='#/pedidos')return;
           vista.innerHTML=`<div class="vista-cab"><div><h1>Mis productos</h1><p>${UB.esc(d.negocio)} · Crea una publicación a partir de tu catálogo.</p></div><button class="btn btn-accion" id="nuevo">+ Nuevo producto</button></div><div class="herramientas"><input type="search" class="control" placeholder="Buscar producto o categoría" id="buscar-carta"><div class="ub-tabs"></div></div><div class="rejilla" id="carta"></div>`;
           let filtro='Activos';
           const pintar=()=>{
@@ -101,7 +104,7 @@
             else if(b.dataset.a==='editar')editarProducto(p,d,renderProductos);
             else abrirPublicacion(p.id_producto,()=>{location.hash='#/publicaciones';});
           };
-        }catch(err){if(location.hash!=='#/publicaciones')vista.innerHTML=`<div class="vacio">${UB.esc(err.message)}</div>`;}
+        }catch(err){if(!['#/publicaciones','#/pedidos'].includes(location.hash))vista.innerHTML=`<div class="vacio">${UB.esc(err.message)}</div>`;}
       };
       const abrirPublicacion=async (preseleccion,recargar)=>{
         try{
@@ -135,12 +138,12 @@
         }catch(err){if(location.hash==='#/publicaciones')vista.innerHTML=`<div class="vacio">${UB.esc(err.message)}</div>`;}
       };
       const navegarReal=async()=>{
-        const ruta=location.hash==='#/publicaciones'?'publicaciones':'productos';
+        const ruta=location.hash==='#/pedidos'?'pedidos':location.hash==='#/publicaciones'?'publicaciones':'productos';
         $('#menu').querySelectorAll('[data-real]').forEach(a=>a.classList.toggle('activo',a.dataset.real===ruta));
-        $('#migas').textContent='UniBite / '+(ruta==='productos'?'Mis productos':'Publicaciones');
+        $('#migas').textContent='UniBite / '+(ruta==='productos'?'Mis productos':ruta==='pedidos'?'Pedidos recibidos':'Publicaciones');
         $('#lateral').classList.remove('abierto');
         vista.innerHTML='<div class="cargando">Cargando…</div>';
-        if(ruta==='publicaciones')await renderPublicaciones();else await renderProductos();
+        if(ruta==='pedidos')await PedidosReal.panel(vista,true);else if(ruta==='publicaciones')await renderPublicaciones();else await renderProductos();
       };
       window.addEventListener('hashchange',navegarReal);
       await navegarReal();

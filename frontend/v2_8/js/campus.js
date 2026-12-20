@@ -134,6 +134,7 @@ const Campus = (() => {
       else if (!admin) nav.push(['tienda', u.negocio ? 'Mi solicitud' : 'Emprender', 'panel.html#/emprender']);
       if (admin) nav.push(['admin', 'Administración', 'panel.html#/admin']);
     }
+    if (u && !UB.sinServidor && modoCuenta(u) === 'Comprador') nav.push(['mis', 'Mis pedidos', 'panel.html#/mis-pedidos']);
     if (u && !UB.sinServidor && modoCuenta(u) === 'Emprendedor') nav.push(['tienda', 'Mis productos', 'panel.html#/productos']);
     if (u && !UB.sinServidor && modoCuenta(u) === 'Administrador') nav.push(['admin', 'Administración', 'panel.html#/landing']);
     const head = $('#ub-head');
