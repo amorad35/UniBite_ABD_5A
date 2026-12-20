@@ -170,3 +170,159 @@ class PedidosTest(TestCase):
         self.assertEqual(self.get(ruta + '?q=' + a['codigo_pedido'], self.ajeno).json()['total'], 0)
         self.assertEqual(self.get('emprendedor/pedidos/?q=' + a['codigo_pedido'], self.otro_vendedor).json()['total'], 0)
         self.assertEqual(self.get(ruta + '?estado=incorrecto', self.comprador).status_code, 400)
+
+    # Fase 5: pruebas sobre las rutinas reales, no una simulación del navegador.
+    def confirmado(self):
+        d=self.crear()
+        self.assertEqual(self.accion(d,'confirmar',True).status_code,200)
+        return d
+
+    def leer_credencial(self,d,token=None):
+        return self.get(f'comprador/pedidos/{d["id_pedido"]}/credenciales/',token or self.comprador)
+
+    def registrar_pago(self,d,habilitar=True,token=None):
+        from apps.emprendimientos.models import ModalidadesPago
+        modo=ModalidadesPago.objects.get(nombre_modalidad_pago='Efectivo').pk
+        if habilitar:
+            r=self.client.put('/api/emprendedor/pagos/modalidades/',{'modalidades':[modo]},
+                content_type='application/json',HTTP_AUTHORIZATION=self.vendedor)
+            self.assertEqual(r.status_code,200,r.content)
+        return self.post(f'emprendedor/pedidos/{d["id_pedido"]}/pago/',{'id_modalidad_pago':modo},token or self.vendedor)
+
+    def comprobar_entrega(self,datos,confirmar=False,token=None):
+        return self.post('emprendedor/entregas/'+('confirmar/' if confirmar else 'verificar/'),datos,token or self.vendedor)
+
+    def test_credencial_privada_y_pedido_ajeno(self):
+        d=self.crear()
+        self.assertEqual(self.leer_credencial(d).status_code,400)
+        self.assertEqual(self.accion(d,'confirmar',True).status_code,200)
+        r=self.leer_credencial(d)
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertEqual(r['Cache-Control'],'no-store')
+        self.assertRegex(r.json()['pin'],r'^[0-9]{6}$')
+        self.assertRegex(r.json()['qr'],r'^UNIBITE:UB-[A-Z0-9]{6}:[0-9a-f]{64}$')
+        for token in (self.vendedor,self.ajeno):
+            self.assertEqual(self.leer_credencial(d,token).status_code,404)
+        datos={'metodo':'qr','qr':r.json()['qr']}
+        self.assertEqual(self.comprobar_entrega(datos,token=self.otro_vendedor).status_code,404)
+        self.assertEqual(self.comprobar_entrega(datos,token=self.comprador).status_code,403)
+        self.assertNotIn('pin',self.get(f'emprendedor/pedidos/{d["id_pedido"]}/',self.vendedor).json())
+
+    def test_pago_externo_y_entrega_por_pin(self):
+        d=self.confirmado()
+        cred=self.leer_credencial(d).json()
+        datos={'metodo':'manual','codigo_pedido':cred['codigo_pedido'],'pin':cred['pin']}
+        self.assertEqual(self.registrar_pago(d,habilitar=False).status_code,400)
+        r=self.comprobar_entrega(datos)
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertEqual(r.json()['resultado'],'verificado')
+        self.assertFalse(r.json()['pedido']['pagado'])
+        self.assertEqual(self.comprobar_entrega(datos,True).status_code,400)
+        self.assertEqual(self.registrar_pago(d).status_code,200)
+        self.assertEqual(self.registrar_pago(d,habilitar=False).status_code,400)
+        r=self.comprobar_entrega(datos,True)
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertEqual(r.json()['pedido']['estado'],'Entregado')
+        self.assertEqual(r.json()['pedido']['modalidad_pago'],'Efectivo')
+        self.assertEqual(self.leer_credencial(d).status_code,400)
+        self.assertEqual(self.comprobar_entrega(datos,True).status_code,400)
+        self.assertFalse(ConfirmacionesEntrega.objects.get(id_pedido_id=d['id_pedido']).estado_confirmacion_entrega)
+
+    def test_qr_bloqueo_y_desbloqueo(self):
+        d=self.confirmado()
+        cred=self.leer_credencial(d).json()
+        datos={'metodo':'manual','codigo_pedido':cred['codigo_pedido'],'pin':str((int(cred['pin'])+1)%1000000).zfill(6)}
+        for i in range(5):
+            r=self.comprobar_entrega(datos)
+            self.assertEqual(r.status_code,429 if i==4 else 400,r.content)
+        c=ConfirmacionesEntrega.objects.get(id_pedido_id=d['id_pedido'])
+        self.assertEqual(c.intentos_confirmacion_entrega,5)
+        self.assertIsNotNone(c.fecha_bloqueo_hasta_confirmacion_entrega)
+        verdadero={'metodo':'qr','qr':cred['qr']}
+        self.assertEqual(self.comprobar_entrega(verdadero).status_code,429)
+        ConfirmacionesEntrega.objects.filter(pk=c.pk).update(fecha_bloqueo_hasta_confirmacion_entrega=timezone.now()-timedelta(minutes=10))
+        self.assertEqual(self.registrar_pago(d).status_code,200)
+        r=self.comprobar_entrega(verdadero,True)
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertEqual(r.json()['pedido']['estado'],'Entregado')
+
+    def test_regeneracion_restringida_y_qr_anterior(self):
+        from .credenciales import hashes_generacion
+        d=self.confirmado()
+        ruta=f'comprador/pedidos/{d["id_pedido"]}/credenciales/'
+        self.assertEqual(self.post(ruta,{},self.comprador).status_code,400)
+        self.assertEqual(self.post(ruta,{},self.ajeno).status_code,404)
+        anterior=timezone.now()-timedelta(minutes=10)
+        pin_hash,qr_hash=hashes_generacion(d['id_pedido'],anterior)
+        ConfirmacionesEntrega.objects.filter(id_pedido_id=d['id_pedido']).update(
+            fecha_generacion_confirmacion_entrega=anterior,hash_codigo_confirmacion_entrega=pin_hash,hash_token_qr_confirmacion_entrega=qr_hash)
+        viejo=self.leer_credencial(d).json()
+        r=self.post(ruta,{},self.comprador)
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertNotEqual(viejo['qr'],r.json()['qr'])
+        self.assertEqual(self.comprobar_entrega({'metodo':'qr','qr':viejo['qr']}).status_code,400)
+        self.assertEqual(self.comprobar_entrega({'metodo':'qr','qr':r.json()['qr']}).status_code,200)
+
+    def atrasar(self):
+        pasado=timezone.now()-timedelta(hours=10)
+        Publicaciones.objects.filter(pk=self.pub).update(fecha_limite_solicitud_publicacion=pasado,
+            fecha_limite_resolucion_publicacion=pasado+timedelta(hours=1),
+            fecha_entrega_publicacion=pasado+timedelta(hours=2),fecha_limite_retiro_publicacion=pasado+timedelta(hours=3))
+
+    def test_retiro_tardio_o_no_retirado(self):
+        a=self.confirmado()
+        b=self.confirmado()
+        ruta=f'emprendedor/pedidos/{b["id_pedido"]}/no-retirado/'
+        self.assertEqual(self.post(ruta,{},self.vendedor).status_code,400)
+        self.atrasar()
+        self.assertEqual(self.leer_credencial(a).status_code,200)
+        cred=self.leer_credencial(a).json()
+        datos={'metodo':'qr','qr':cred['qr']}
+        self.assertEqual(self.comprobar_entrega(datos).status_code,200)
+        self.assertEqual(self.registrar_pago(a).status_code,200)
+        self.assertEqual(self.comprobar_entrega(datos,True).json()['pedido']['estado'],'Entregado')
+        self.assertEqual(self.post(ruta,{},self.otro_vendedor).status_code,404)
+        r=self.post(ruta,{},self.vendedor)
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertEqual(r.json()['estado'],'No retirado')
+        self.assertEqual(self.leer_credencial(b).status_code,400)
+        self.assertEqual(self.stock(),16)
+
+    def test_configuracion_modalidades_por_negocio(self):
+        from apps.emprendimientos.models import ModalidadesPago
+        modo=ModalidadesPago.objects.get(nombre_modalidad_pago='Transferencia').pk
+        url='/api/emprendedor/pagos/modalidades/'
+        r=self.client.put(url,{'modalidades':[modo]},content_type='application/json',HTTP_AUTHORIZATION=self.vendedor)
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertEqual(sum(m['habilitada'] for m in r.json()),1)
+        self.assertFalse(any(m['habilitada'] for m in self.client.get(url,HTTP_AUTHORIZATION=self.otro_vendedor).json()))
+        self.assertEqual(self.client.put(url,{'modalidades':[modo]},content_type='application/json',HTTP_AUTHORIZATION=self.comprador).status_code,403)
+        d=self.confirmado()
+        r=self.post(f'emprendedor/pedidos/{d["id_pedido"]}/pago/',{'id_modalidad_pago':modo},self.vendedor)
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertEqual(r.json()['modalidad_pago'],'Transferencia')
+        self.assertEqual(self.client.put(url,{'modalidades':[]},content_type='application/json',HTTP_AUTHORIZATION=self.vendedor).status_code,200)
+        self.assertEqual(self.get(f'comprador/pedidos/{d["id_pedido"]}/',self.comprador).json()['modalidad_pago'],'Transferencia')
+
+    def test_verificacion_y_pago_exigen_permisos_especificos(self):
+        from apps.usuarios.models import RolesPermisos
+        d=self.confirmado()
+        cred=self.leer_credencial(d).json()
+        # El rol conserva GESTIONAR_PEDIDO pero pierde la autorización específica.
+        RolesPermisos.objects.filter(id_rol__nombre_rol='Emprendedor',id_permiso__codigo_permiso='CONFIRMAR_ENTREGA').update(estado_rol_permiso=False)
+        self.assertEqual(self.comprobar_entrega({'metodo':'qr','qr':cred['qr']}).status_code,403)
+        RolesPermisos.objects.filter(id_rol__nombre_rol='Emprendedor',id_permiso__codigo_permiso='CONFIRMAR_PAGO').update(estado_rol_permiso=False)
+        self.assertEqual(self.get('emprendedor/pagos/modalidades/',self.vendedor).status_code,403)
+        self.assertEqual(self.registrar_pago(d,habilitar=False).status_code,403)
+
+    def test_intento_incorrecto_en_confirmacion_no_se_revierte(self):
+        d=self.confirmado()
+        cred=self.leer_credencial(d).json()
+        self.assertEqual(self.registrar_pago(d).status_code,200)
+        # QR sintácticamente correcto pero con token alterado.
+        otro=cred['qr'][:-1]+('1' if cred['qr'][-1]=='0' else '0')
+        r=self.comprobar_entrega({'metodo':'qr','qr':otro},True)
+        self.assertEqual(r.status_code,400,r.content)
+        self.assertEqual(ConfirmacionesEntrega.objects.get(id_pedido_id=d['id_pedido']).intentos_confirmacion_entrega,1)
+        self.assertEqual(self.get(f'comprador/pedidos/{d["id_pedido"]}/',self.comprador).json()['estado'],'Confirmado')
+        self.assertEqual(self.comprobar_entrega({'metodo':'qr','qr':cred['qr']},True).status_code,200)
