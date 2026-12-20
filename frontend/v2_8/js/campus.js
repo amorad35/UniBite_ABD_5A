@@ -1,4 +1,16 @@
 /* Cabecera común. El acceso rápido solo existe en la demostración local. */
+function modosCuenta(u) {
+  return u.roles.filter(r => ['Comprador', 'Administrador'].includes(r) ||
+    (r === 'Emprendedor' && u.negocio?.estado === 'Aprobado'));
+}
+
+function modoCuenta(u) {
+  if (!u) return '';
+  const modos = modosCuenta(u);
+  const guardado = localStorage.getItem('unibite.modo.' + u.id_usuario);
+  return modos.includes(guardado) ? guardado : modos[0] || '';
+}
+
 const Campus = (() => {
   const $ = (s) => document.querySelector(s),
     E = UB.esc;
@@ -58,6 +70,10 @@ const Campus = (() => {
     );
   }
   function acceso(continuar = '') {
+    if (!UB.sinServidor) {
+      location.href = 'acceso.html' + (continuar ? '?volver=' + encodeURIComponent(continuar) : '');
+      return;
+    }
     const { el } = UB.cajon({
       titulo: 'Ingresar a UniBite',
       html:
@@ -118,10 +134,10 @@ const Campus = (() => {
       else if (!admin) nav.push(['tienda', u.negocio ? 'Mi solicitud' : 'Emprender', 'panel.html#/emprender']);
       if (admin) nav.push(['admin', 'Administración', 'panel.html#/admin']);
     }
-    if (u && !UB.sinServidor && emp && !admin) nav.push(['tienda', 'Mis productos', 'panel.html#/productos']);
-    if (u && !UB.sinServidor && admin) nav.push(['admin', 'Administración', 'panel.html#/landing']);
+    if (u && !UB.sinServidor && modoCuenta(u) === 'Emprendedor') nav.push(['tienda', 'Mis productos', 'panel.html#/productos']);
+    if (u && !UB.sinServidor && modoCuenta(u) === 'Administrador') nav.push(['admin', 'Administración', 'panel.html#/landing']);
     const head = $('#ub-head');
-    head.innerHTML = `<div class="ub-top"><a href="index.html" class="marca"><img src="assets/img/logo.svg" alt=""><b>Uni<i>Bite</i></b><small class="demo-version">Demo 2.8</small></a>
+    head.innerHTML = `<div class="ub-top"><a href="index.html" class="marca"><img src="assets/img/logo.svg" alt=""><b>Uni<i>Bite</i></b>${UB.sinServidor ? '<small class="demo-version">Demo 2.8</small>' : ''}</a>
   <nav aria-label="Principal">${nav.map(([id, t, url]) => `<a data-seccion="${id}" href="${url}">${t}</a>`).join('')}</nav>
   <div class="ub-controls">${
     u
@@ -130,6 +146,70 @@ const Campus = (() => {
       : '<button class="btn btn-sm" id="ingresar">Ingresar</button>'
   }</div></div>`;
     if (u) {
+      if (!UB.sinServidor) {
+        const cuenta = $('.cuenta');
+        const resumen = cuenta.querySelector('summary');
+        const etiqueta = resumen.querySelector('span');
+        const modoActivo = modoCuenta(u);
+        const modos = modosCuenta(u);
+        cuenta.classList.add('cuenta-real');
+        etiqueta.classList.add('cuenta-nombre');
+
+        const nombre = document.createElement('strong');
+        nombre.textContent = etiqueta.textContent;
+        const modoVisible = document.createElement('small');
+        modoVisible.textContent = modoActivo ? 'Modo ' + modoActivo.toLowerCase() : 'Sin modo asignado';
+        etiqueta.replaceChildren(nombre, modoVisible);
+
+        // Conservar el indicador de apertura separado del nombre.
+        const flecha = document.createElement('i');
+        flecha.setAttribute('aria-hidden', 'true');
+        flecha.textContent = '⌄';
+        resumen.replaceChildren(resumen.querySelector('b'), etiqueta, flecha);
+
+        // Si solo hay un modo autorizado, no se necesita un selector.
+        if (modos.length > 1) {
+          const titulo = document.createElement('small');
+          titulo.className = 'modo-etiqueta';
+          titulo.textContent = 'Modo de uso';
+          const grupo = document.createElement('div');
+          grupo.setAttribute('role', 'group');
+          grupo.setAttribute('aria-label', 'Modo activo');
+          const destinos = {
+            Comprador: 'catalogo.html',
+            Emprendedor: 'panel.html#/productos',
+            Administrador: 'panel.html#/landing',
+          };
+          for (const modo of modos) {
+            const boton = document.createElement('button');
+            boton.type = 'button';
+            boton.className = 'opcion-modo';
+            boton.setAttribute('aria-pressed', String(modo === modoActivo));
+            const circulo = document.createElement('span');
+            circulo.className = 'circulo-modo';
+            circulo.setAttribute('aria-hidden', 'true');
+            boton.append(circulo, document.createTextNode('Modo ' + modo.toLowerCase()));
+            boton.onclick = () => {
+              if (modo === modoActivo) return;
+              localStorage.setItem('unibite.modo.' + u.id_usuario, modo);
+              const destino = new URL(destinos[modo], location.href);
+              // Una navegación completa vuelve a montar el panel aunque solo cambie el hash.
+              if (destino.pathname === location.pathname && destino.hash) {
+                destino.searchParams.set('modoActivo', Date.now());
+              }
+              location.assign(destino.href);
+            };
+            grupo.appendChild(boton);
+          }
+          $('#cerrar-sesion').before(titulo, grupo);
+        }
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && cuenta.open) {
+            cuenta.open = false;
+            resumen.focus();
+          }
+        });
+      }
       $('#cerrar-sesion').onclick = UB.cerrarSesion;
       if (UB.sinServidor) $('#avisos').onclick = avisos;
       else { $('#avisos')?.remove(); head.querySelector('a[title=Favoritos]')?.remove(); head.querySelector('a[href="panel.html#/perfil"]')?.remove(); }
