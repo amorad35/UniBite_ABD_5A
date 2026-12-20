@@ -9,7 +9,7 @@
     negocio: url.get('negocio') || '',
     carrera: url.get('carrera') || '',
     facultad: UB.sinServidor?'':url.get('facultad') || '',
-    tam: 30,
+    tam: 18,
     favoritos: url.get('favoritos') || '',
     orden: 'relevancia',
     pagina: 1,
@@ -318,7 +318,6 @@
   }
   carreras();
   $('#f-facultad').onchange=()=>{estado.facultad=$('#f-facultad').value;estado.carrera='';carreras();cargar();};
-  $('#f-tam').onchange=()=>{estado.tam=Number($('#f-tam').value);cargar();};
   $('#f-carrera').onchange = () => {
     estado.carrera = $('#f-carrera').value;
     estado.pagina = 1;
@@ -337,7 +336,7 @@
       negocio: '',
       carrera: '',
       facultad: '',
-      tam: 30,
+      tam: 18,
       favoritos: '',
       orden: 'relevancia',
       pagina: 1,
@@ -346,7 +345,6 @@
     if (location.search) location.href = 'catalogo.html';
     $('#q').value = '';
     $('#f-facultad').value = '';
-    $('#f-tam').value = '30';
     carreras();
     pintarFiltros();
     cargar();
