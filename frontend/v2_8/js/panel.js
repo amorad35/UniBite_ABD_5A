@@ -47,40 +47,63 @@
           titulo:p?'Editar producto':'Nuevo producto',
           textoBoton:p?'Guardar cambios':'Crear producto',
           campos:`<section><label class="campo"><span>Nombre</span><input name="nombre_producto" maxlength="100" value="${UB.esc(p?.nombre_producto||'')}" required></label>
-          <label class="campo"><span>Descripción e información alimentaria</span><textarea name="descripcion_producto" required maxlength="10000">${UB.esc(p?.descripcion_producto||'')}</textarea></label>
+          <label class="campo"><span>Descripción</span><textarea name="descripcion_producto" required maxlength="10000">${UB.esc(p?.descripcion_producto||'')}</textarea></label>
           <label class="campo"><span>Categoría</span><select name="id_categoria" required>${d.categorias.map(c=>`<option value="${c.id_categoria}" ${c.id_categoria===p?.id_categoria?'selected':''}>${UB.esc(c.nombre_categoria)}</option>`).join('')}</select></label>
           <label class="campo"><span>Precio base ($)</span><input name="precio_producto" type="number" step="0.01" min="0.01" max="99999999.99" value="${UB.esc(p?.precio_producto||'')}" required></label>
           ${p?`<label class="casilla"><input type="checkbox" name="estado_producto" ${p.estado_producto?'checked':''}> Producto activo</label>`:''}</section>
-          <section><h3>Variedades</h3><p class="texto-suave">Opcional. Si ya se publicó una variedad, su nombre se conserva: desactívala y crea otra si necesitas cambiarlo. Los precios de publicaciones anteriores no se actualizan.</p><div id="variantes-real"></div><button class="btn btn-borde" type="button" id="agregar-var">+ Agregar variedad</button></section>
+          <section><h3>Variedades</h3><p class="texto-suave">Opcional. Si ya se publicó una variedad, su nombre se conserva: desactívala y crea otra si necesitas cambiarlo. Los precios de publicaciones anteriores no se actualizan. Si dejas el precio vacío, se copiará el precio base al guardar.</p><div id="variantes-real"></div><div id="editor-var-real"></div><button class="btn btn-borde" type="button" id="agregar-var">+ Agregar variedad</button></section>
+          <section><label class="campo"><span>Se vende por</span><select name="presentacion_venta_producto">${['','unidad','porción','vaso','paquete'].map(x=>`<option value="${x}" ${x===(p?p.presentacion_venta_producto||'':'unidad')?'selected':''}>${x||'No especificado'}</option>`).join('')}</select></label>
+          <label class="campo"><span>Ingredientes</span><textarea name="ingredientes_producto" maxlength="2000">${UB.esc(p?.ingredientes_producto||'')}</textarea></label>
+          <label class="campo"><span>Alérgenos</span><textarea name="alergenos_producto" maxlength="2000">${UB.esc(p?.alergenos_producto||'')}</textarea></label>
+          <small>Detalla las diferencias entre variedades. Si no conoces los alérgenos, deja el campo sin especificar.</small>
+          <label class="campo"><span>Conservación</span><textarea name="conservacion_producto" maxlength="500">${UB.esc(p?.conservacion_producto||'')}</textarea></label></section>
           ${p?.imagen?`<div class="detalle-foto">${UB.foto(p.imagen,p.nombre_categoria,p.nombre_producto)}</div>`:''}
           ${fotosCampos}`,
           alGuardar:async f=>{
             const fd=archivos(f);
-            const variantes=[...f.querySelectorAll('[data-var-real]')].map(row=>{
-              const v={nombre_variante_producto:row.querySelector('[data-nombre]').value.trim(),descripcion_variante_producto:row.querySelector('[data-desc]').value.trim(),precio_variante_producto:row.querySelector('[data-precio]').value,estado_variante_producto:row.querySelector('[data-activa]').checked};
-              if(row.dataset.varReal)v.id_variante_producto=Number(row.dataset.varReal);
-              return v;
-            });
-            fd.set('variantes',JSON.stringify(variantes));
+            if(editando)throw Error('Guarda o cancela la variedad antes de continuar.');
+            const filas=variantes.map(v=>({...v,precio_variante_producto:v.precio_variante_producto||f.elements.precio_producto.value}));
+            fd.set('variantes',JSON.stringify(filas));
             if(p)fd.set('estado_producto',String(f.elements.estado_producto.checked));
             await UB.api(p?`/emprendedor/productos/${p.id_producto}/`:'/emprendedor/productos/',{metodo:p?'PATCH':'POST',formulario:fd});
             UB.aviso(p?'Cambios guardados.':'Producto registrado en PostgreSQL.');recargar();
           }
         });
-        const lista=$('#variantes-real',caja.f);
-        const agregar=(v={})=>{
-          if(lista.children.length>=50){UB.aviso('Máximo 50 variedades.','mal');return;}
-          const fila=document.createElement('div');fila.className='tarjeta';fila.dataset.varReal=v.id_variante_producto||'';
-          fila.innerHTML=`<label class="campo"><span>Nombre de la variedad</span><input data-nombre required maxlength="100" value="${UB.esc(v.nombre_variante_producto||'')}"></label>
+        const variantes=(p?.variantes||[]).map(v=>({...v}));
+        let editando=false;
+        const lista=$('#variantes-real',caja.f), editor=$('#editor-var-real',caja.f), agregar=$('#agregar-var',caja.f);
+        function pintar(){
+          lista.innerHTML=variantes.length?variantes.map((v,i)=>`<div class="variedad-resumen"><span><b>${UB.esc(v.nombre_variante_producto)}</b> ${v.estado_variante_producto?'':'<small>Inactiva</small>'}</span><b>${v.precio_variante_producto?UB.dinero(v.precio_variante_producto):'Precio base'}</b><button type="button" class="btn btn-fantasma btn-sm" data-editar="${i}" ${editando?'disabled':''}>Editar</button><button type="button" class="btn btn-fantasma btn-sm" data-quitar="${i}" ${editando?'disabled':''}>${v.id_variante_producto?(v.estado_variante_producto?'Desactivar':'Activar'):'Quitar'}</button></div>`).join(''):'<p class="texto-suave">Sin variedades: se vende a precio base.</p>';
+          lista.querySelectorAll('[data-editar]').forEach(b=>b.onclick=()=>abrir(Number(b.dataset.editar)));
+          lista.querySelectorAll('[data-quitar]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.quitar);if(variantes[i].id_variante_producto)variantes[i].estado_variante_producto=!variantes[i].estado_variante_producto;else variantes.splice(i,1);pintar();});
+          agregar.hidden=editando;
+          for(const id of ['#prev','#next']){const b=$(id,caja.el);if(b)b.disabled=editando;}
+        }
+        function cerrar(){editando=false;editor.replaceChildren();pintar();}
+        function abrir(i){
+          if(editando)return;
+          if(i===null&&variantes.length>=50){UB.aviso('Máximo 50 variedades.','mal');return;}
+          const v=i===null?{}:variantes[i];editando=true;pintar();
+          editor.innerHTML=`<div class="tarjeta"><h3>${i===null?'Nueva variedad':'Editar variedad'}</h3>
+            <label class="campo"><span>Nombre</span><input data-nombre required maxlength="100" value="${UB.esc(v.nombre_variante_producto||'')}"></label>
             <label class="campo"><span>Descripción (opcional)</span><textarea data-desc maxlength="250">${UB.esc(v.descripcion_variante_producto||'')}</textarea></label>
-            <label class="campo"><span>Precio ($)</span><input data-precio type="number" min="0.01" max="99999999.99" step="0.01" required value="${UB.esc(v.precio_variante_producto||'')}"></label>
-            <label class="casilla"><input data-activa type="checkbox" ${v.estado_variante_producto===false?'':'checked'}> Activa</label>
-            ${v.id_variante_producto?'':'<button class="btn btn-fantasma btn-sm" type="button" data-quitar>Quitar</button>'}`;
-          fila.querySelector('[data-quitar]')?.addEventListener('click',()=>fila.remove());lista.append(fila);
-        };
-        (p?.variantes||[]).forEach(agregar);
-        $('#agregar-var',caja.f).onclick=()=>agregar();
-        pasos(caja,[['Producto',0,1],['Variedades',1,2],['Fotos',2]]);
+            <label class="campo"><span>Precio propio ($)</span><input data-precio type="number" min="0.01" max="99999999.99" step="0.01" placeholder="Precio base" value="${UB.esc(v.precio_variante_producto||'')}"></label>
+            <label class="casilla"><input data-activa type="checkbox" ${v.estado_variante_producto===false?'':'checked'}> Variedad activa</label>
+            <button type="button" class="btn btn-fantasma" data-cancelar>Cancelar</button> <button type="button" class="btn btn-borde" data-guardar>${i===null?'Agregar':'Guardar variedad'}</button></div>`;
+          $('[data-cancelar]',editor).onclick=cerrar;
+          $('[data-guardar]',editor).onclick=()=>{
+            const n=$('[data-nombre]',editor), precio=$('[data-precio]',editor), nombre=n.value.trim();
+            if(!n.reportValidity()||!precio.reportValidity())return;
+            if(!nombre||variantes.some((x,j)=>j!==i&&x.nombre_variante_producto.toLowerCase()===nombre.toLowerCase())){UB.aviso('Escribe un nombre distinto para la variedad.','mal');return;}
+            const datos={...v,nombre_variante_producto:nombre,descripcion_variante_producto:$('[data-desc]',editor).value.trim(),precio_variante_producto:precio.value,estado_variante_producto:$('[data-activa]',editor).checked};
+            if(i===null)variantes.push(datos);else variantes[i]=datos;
+            cerrar();
+          };
+          $('[data-nombre]',editor).focus();
+        }
+        agregar.onclick=()=>abrir(null);
+        pasos(caja,[['Producto',0,1],['Variedades',1,2],['Alimentos',2,3],['Fotos',3]]);
+        pintar();
       }
       const renderProductos = async () => {
         try {

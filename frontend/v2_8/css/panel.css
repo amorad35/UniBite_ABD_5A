@@ -156,3 +156,6 @@
 .panel .cajon-pie { flex-wrap: wrap; }
 .panel .compra-pie { margin-right: auto; }
 .panel .compra-pie b { display: block; }
+
+.variedad-resumen { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; padding:.65rem 0; border-bottom:1px solid var(--linea); }
+.variedad-resumen > span { flex:1; min-width:100px; overflow-wrap:anywhere; }

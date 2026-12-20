@@ -129,3 +129,24 @@ class Fase3Test(TestCase):
             self.assertEqual(r.json()['variantes'][0]['precio_variante_producto'],'3.00')
             self.assertEqual(len(list(Path(tmp).iterdir())),1)
             self.assertTrue(r.json()['imagen'].startswith('/media/productos/'))
+
+    def test_informacion_alimentaria(self):
+        datos = dict(presentacion_venta_producto='porción', ingredientes_producto='Harina y queso',
+                     alergenos_producto='Leche; gluten', conservacion_producto='Refrigerado')
+        r = self.req('post', 'emprendedor/productos/', {**self.producto, **datos, 'variantes': self.variantes})
+        self.assertEqual(r.status_code, 201, r.content)
+        p = r.json()
+        for campo, valor in datos.items():
+            self.assertEqual(p[campo], valor)
+        ruta = f"emprendedor/productos/{p['id_producto']}/"
+        self.assertEqual(self.req('patch', ruta, {'presentacion_venta_producto': 'litro'}).status_code, 400)
+        r = self.req('patch', ruta, {'conservacion_producto': 'Consumir hoy'})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['alergenos_producto'], datos['alergenos_producto'])
+        self.assertEqual(r.json()['conservacion_producto'], 'Consumir hoy')
+        pub = self.publicar(p)
+        self.assertEqual(pub.status_code, 201, pub.content)
+        detalle = self.client.get(f"/api/publico/publicaciones/{pub.json()['id_publicacion']}/").json()
+        self.assertEqual(detalle['ingredientes_producto'], datos['ingredientes_producto'])
+        self.assertEqual(detalle['conservacion_producto'], 'Consumir hoy')
+        self.assertEqual(self.crear()['alergenos_producto'], '')

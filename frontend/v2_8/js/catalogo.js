@@ -168,6 +168,11 @@
         <p>Solicitudes hasta ${UB.fecha(p.fecha_limite_solicitud_publicacion)}</p>
         <p>Disponibilidad: ${p.cantidad_disponible == null ? 'Consultar al vendedor' : UB.esc(p.cantidad_disponible)}</p>
         ${p.imagenes?.length > 1 ? `<details class="mas"><summary>Más fotos (${p.imagenes.length})</summary><div class="galeria-producto">${p.imagenes.map((img,i)=>UB.foto(img,p.nombre_categoria,'Foto '+(i+1))).join('')}</div></details>` : ''}
+        <details class="mas" open><summary>Información alimentaria</summary><dl class="datos-lista">
+        <dt>Presentación</dt><dd>${UB.esc(p.presentacion_venta_producto || 'No especificada')}</dd>
+        <dt>Ingredientes</dt><dd>${UB.esc(p.ingredientes_producto || 'No especificados')}</dd>
+        <dt>Alérgenos</dt><dd>${UB.esc(p.alergenos_producto || 'No especificados; consulta al vendedor')}</dd>
+        <dt>Conservación</dt><dd>${UB.esc(p.conservacion_producto || 'No especificada')}</dd></dl></details>
         <h3>Opciones y precios</h3><div class="cantidades">${opciones}</div><label class="campo"><span>Observaciones para la tienda (opcional)</span><textarea id="obs-real" maxlength="500">${UB.esc(recupera?prev.observacion||'':'')}</textarea></label><p class="error-campo" id="error-solicitud" role="alert"></p>
         <p>Pagos: ${p.modalidades_pago.map(m=>UB.esc(m.nombre_modalidad_pago)).join(', ') || 'Consultar'}</p>
         ${propia?'<p>No puedes solicitar tu propio producto.</p>':!autorizado?'<p>Cambia al modo Comprador para solicitar.</p>':''}`;

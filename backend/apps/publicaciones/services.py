@@ -23,6 +23,7 @@ BASE = '''
     FROM unibite.vw_publicaciones_disponibles v
     JOIN unibite.vw_productos_por_categoria p USING (id_producto)
     JOIN unibite.publicaciones pub USING (id_publicacion)
+    JOIN unibite.productos alimento ON alimento.id_producto = v.id_producto
     JOIN unibite.negocios n ON n.id_negocio = v.id_negocio
     JOIN unibite.usuarios u ON u.id_usuario = n.id_usuario
     JOIN unibite.personas per ON per.id_persona = u.id_persona
@@ -31,6 +32,8 @@ BASE = '''
 '''
 CAMPOS = '''v.*, p.id_categoria, p.nombre_categoria, p.descripcion_producto,
     pub.descripcion_publicacion, pub.fecha_limite_resolucion_publicacion,
+    alimento.presentacion_venta_producto, alimento.ingredientes_producto,
+    alimento.alergenos_producto, alimento.conservacion_producto,
     le.descripcion_lugar_entrega, le.ruta_imagen_lugar_entrega,
     (SELECT i.ruta_imagen_producto FROM unibite.imagenes_productos i
      WHERE i.id_producto = v.id_producto AND i.estado_imagen_producto

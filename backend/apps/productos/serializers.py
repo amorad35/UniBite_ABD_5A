@@ -7,6 +7,11 @@ class ProductoEntrada(serializers.Serializer):
     descripcion_producto = serializers.CharField(max_length=10000, trim_whitespace=True)
     precio_producto = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
 
+    presentacion_venta_producto = serializers.ChoiceField(choices=['unidad', 'porción', 'vaso', 'paquete'], allow_blank=True, required=False)
+    ingredientes_producto = serializers.CharField(max_length=2000, allow_blank=True, required=False)
+    alergenos_producto = serializers.CharField(max_length=2000, allow_blank=True, required=False)
+    conservacion_producto = serializers.CharField(max_length=500, allow_blank=True, required=False)
+
 
 class VarianteEntrada(serializers.Serializer):
     id_variante_producto = serializers.IntegerField(min_value=1, max_value=9223372036854775807, required=False)
