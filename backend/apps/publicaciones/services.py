@@ -1,4 +1,4 @@
-"""Catálogo público de solo lectura; esquema UniBite V2 (37 tablas)."""
+"""Catálogo público de solo lectura; esquema UniBite V3.1 (40 tablas)."""
 from django.db import connection
 
 
@@ -12,9 +12,10 @@ def filas(sql, params=()):
 def inicio_publico():
     return {
         'categorias': filas('SELECT id_categoria, nombre_categoria FROM unibite.categorias WHERE estado_categoria ORDER BY nombre_categoria'),
-        'lugares': filas('SELECT id_lugar_entrega, nombre_lugar_entrega FROM unibite.lugares_entrega WHERE estado_lugar_entrega ORDER BY nombre_lugar_entrega'),
+        'lugares': filas('SELECT id_lugar_entrega, nombre_lugar_entrega, descripcion_lugar_entrega, ruta_imagen_lugar_entrega FROM unibite.lugares_entrega WHERE estado_lugar_entrega ORDER BY nombre_lugar_entrega'),
         'emprendimientos': filas('SELECT id_negocio, nombre_negocio FROM unibite.vw_emprendimientos_activos ORDER BY nombre_negocio'),
-        'carreras': filas('SELECT id_carrera, nombre_carrera FROM unibite.carreras WHERE estado_carrera ORDER BY nombre_carrera'),
+        'facultades': filas('SELECT id_facultad, nombre_facultad FROM unibite.facultades WHERE estado_facultad ORDER BY nombre_facultad'),
+        'carreras': filas('SELECT c.id_carrera, c.nombre_carrera, c.id_facultad FROM unibite.carreras c JOIN unibite.facultades f USING(id_facultad) WHERE c.estado_carrera AND f.estado_facultad ORDER BY c.nombre_carrera'),
     }
 
 
@@ -25,9 +26,12 @@ BASE = '''
     JOIN unibite.negocios n ON n.id_negocio = v.id_negocio
     JOIN unibite.usuarios u ON u.id_usuario = n.id_usuario
     JOIN unibite.personas per ON per.id_persona = u.id_persona
+    LEFT JOIN unibite.carreras ca ON ca.id_carrera = per.id_carrera
+    JOIN unibite.lugares_entrega le ON le.id_lugar_entrega = pub.id_lugar_entrega
 '''
 CAMPOS = '''v.*, p.id_categoria, p.nombre_categoria, p.descripcion_producto,
     pub.descripcion_publicacion, pub.fecha_limite_resolucion_publicacion,
+    le.descripcion_lugar_entrega, le.ruta_imagen_lugar_entrega,
     (SELECT i.ruta_imagen_producto FROM unibite.imagenes_productos i
      WHERE i.id_producto = v.id_producto AND i.estado_imagen_producto
      ORDER BY i.principal_imagen_producto DESC, i.orden_imagen_producto, i.id_imagen_producto LIMIT 1) AS imagen'''
@@ -46,7 +50,7 @@ def listar_publicaciones(filtros):
     if filtros.get('q'):
         condiciones.append("strpos(lower(concat_ws(' ', v.titulo_publicacion, v.nombre_producto, v.nombre_negocio, p.nombre_categoria, p.descripcion_producto)), lower(%s)) > 0")
         params.append(filtros['q'])
-    for key, col in [('categoria', 'p.id_categoria'), ('negocio', 'v.id_negocio'), ('carrera', 'per.id_carrera'), ('lugar', 'v.nombre_lugar_entrega')]:
+    for key, col in [('categoria', 'p.id_categoria'), ('negocio', 'v.id_negocio'), ('carrera', 'per.id_carrera'), ('facultad', 'ca.id_facultad'), ('lugar', 'v.nombre_lugar_entrega')]:
         if filtros.get(key):
             condiciones.append(col + ' = %s')
             params.append(filtros[key])
@@ -66,7 +70,7 @@ def detalle_publicacion(id_publicacion):
     p['imagenes'] = [r['ruta_imagen_producto'] for r in filas('''SELECT ruta_imagen_producto FROM unibite.imagenes_productos WHERE id_producto=%s AND estado_imagen_producto ORDER BY principal_imagen_producto DESC, orden_imagen_producto, id_imagen_producto''', [p['id_producto']])]
     p['opciones'] = filas('''SELECT d.id_detalle_publicacion,
         COALESCE(v.nombre_variante_producto, %s) AS nombre,
-        d.precio_detalle_publicacion AS precio
+        d.precio_detalle_publicacion AS precio, v.descripcion_variante_producto AS descripcion
         FROM unibite.detalle_publicacion d
         LEFT JOIN unibite.variantes_producto v ON v.id_variante_producto = d.id_variante_producto
         WHERE d.id_publicacion = %s AND d.estado_detalle_publicacion
@@ -82,8 +86,8 @@ def detalle_publicacion(id_publicacion):
 # Gestión del emprendedor. Conserva las consultas públicas anteriores.
 from django.db import transaction, IntegrityError
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
-from apps.productos.services import negocio_aprobado
+from rest_framework.exceptions import ValidationError, NotFound
+from apps.productos.services import negocio_aprobado, datos_producto
 from apps.productos.models import Productos, VariantesProducto, Categorias
 from .models import Publicaciones, DetallePublicacion, LugaresEntrega, TiposDisponibilidad
 
@@ -92,12 +96,12 @@ def publicaciones_propias(usuario):
     negocio = negocio_aprobado(usuario)
     return {
         'negocio': negocio.nombre_negocio,
-        'productos': list(Productos.objects.filter(id_negocio=negocio, estado_producto=True,
-            id_categoria__estado_categoria=True).order_by('nombre_producto').values('id_producto', 'nombre_producto', 'precio_producto')),
-        'lugares': list(LugaresEntrega.objects.filter(estado_lugar_entrega=True).order_by('nombre_lugar_entrega').values('id_lugar_entrega','nombre_lugar_entrega')),
+        'productos': [datos_producto(p) for p in Productos.objects.filter(id_negocio=negocio, estado_producto=True,
+            id_categoria__estado_categoria=True).select_related('id_categoria').order_by('nombre_producto')],
+        'lugares': list(LugaresEntrega.objects.filter(estado_lugar_entrega=True).order_by('nombre_lugar_entrega').values('id_lugar_entrega','nombre_lugar_entrega','descripcion_lugar_entrega','ruta_imagen_lugar_entrega')),
         'tipos_disponibilidad': list(TiposDisponibilidad.objects.filter(estado_tipo_disponibilidad=True).order_by('permite_exceder_tipo_disponibilidad').values('id_tipo_disponibilidad','nombre_tipo_disponibilidad','descripcion_tipo_disponibilidad')),
         'resultados': filas('''SELECT p.id_publicacion, p.titulo_publicacion, pr.nombre_producto,
-            l.nombre_lugar_entrega, t.nombre_tipo_disponibilidad, p.estado_publicacion,
+            l.nombre_lugar_entrega, t.nombre_tipo_disponibilidad, p.estado_publicacion, p.descripcion_publicacion, p.mostrar_disponibilidad_publicacion,
             p.cantidad_limite_publicacion, p.fecha_limite_solicitud_publicacion,
             unibite.fn_calcular_stock_disponible(p.id_publicacion) AS disponibles,
             unibite.fn_validar_horario_pedido(p.id_publicacion) AS recibe_solicitudes
@@ -129,7 +133,12 @@ def crear_publicacion(usuario, datos):
     activas = [v for v in variantes if v.estado_variante_producto]
     if variantes and not activas:
         raise ValidationError({'id_producto': 'El producto no tiene variantes activas.'})
-    campos = {k:v for k,v in datos.items() if k not in ('id_producto','id_lugar_entrega','id_tipo_disponibilidad')}
+    seleccion = datos.get('variantes')
+    if seleccion is not None:
+        if not set(seleccion).issubset({v.pk for v in activas}):
+            raise ValidationError({'variantes': 'Selecciona variedades activas del producto.'})
+        activas = [v for v in activas if v.pk in seleccion]
+    campos = {k:v for k,v in datos.items() if k not in ('id_producto','id_lugar_entrega','id_tipo_disponibilidad','variantes')}
     try:
         with transaction.atomic():
             p = Publicaciones.objects.create(id_producto=producto, id_lugar_entrega=lugar,
@@ -145,3 +154,25 @@ def crear_publicacion(usuario, datos):
         raise ValidationError('PostgreSQL rechazó la publicación por una restricción de integridad.') from exc
     return {'id_publicacion': p.pk, 'titulo_publicacion': p.titulo_publicacion,
             'estado_publicacion': p.estado_publicacion, 'mensaje': 'Publicación guardada en PostgreSQL.'}
+
+
+@transaction.atomic
+def editar_publicacion(usuario, id_publicacion, datos):
+    negocio = negocio_aprobado(usuario, bloquear=True)
+    p = Publicaciones.objects.select_for_update(of=('self',)).filter(
+        pk=id_publicacion, id_producto__id_negocio=negocio).first()
+    if p is None:
+        raise NotFound('Publicación no encontrada.')
+    if p.estado_publicacion not in ('activa', 'borrador'):
+        raise ValidationError('La publicación ya no puede modificarse.')
+    cambios = dict(datos)
+    if cambios.pop('cerrar', False):
+        p.estado_publicacion = 'cerrada'
+        cambios['estado_publicacion'] = 'cerrada'
+    for k, v in cambios.items():
+        setattr(p, k, v)
+    if cambios:
+        p.fecha_actualizacion_publicacion = timezone.now()
+        p.save(update_fields=[*cambios, 'fecha_actualizacion_publicacion'])
+    return {'id_publicacion': p.pk, 'estado_publicacion': p.estado_publicacion,
+            'mensaje': 'Publicación actualizada en PostgreSQL.'}

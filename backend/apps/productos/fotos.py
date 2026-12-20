@@ -100,3 +100,14 @@ def registrar_con_fotos(usuario, datos, contenidos):
             asociar_fotos(producto, rutas)
             resultado.update(imagen=rutas[0], imagenes=rutas)
     return resultado
+
+
+def editar_con_fotos(usuario, id_producto, datos, contenidos):
+    from .services import editar_producto
+    with almacenar_fotos(contenidos) as rutas:
+        with transaction.atomic():
+            resultado = editar_producto(usuario, id_producto, datos)
+            if rutas:
+                asociar_fotos(producto_propio(usuario, id_producto), rutas)
+                resultado.update(imagen=rutas[0], imagenes=rutas)
+    return resultado

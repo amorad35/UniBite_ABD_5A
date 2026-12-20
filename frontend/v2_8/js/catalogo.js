@@ -8,6 +8,8 @@
     lugar: url.get('lugar') || '',
     negocio: url.get('negocio') || '',
     carrera: url.get('carrera') || '',
+    facultad: UB.sinServidor?'':url.get('facultad') || '',
+    tam: 18,
     favoritos: url.get('favoritos') || '',
     orden: 'relevancia',
     pagina: 1,
@@ -86,8 +88,8 @@
     const actual = version;
     ocupado = true;
     observador?.disconnect();
-    const p = new URLSearchParams({ pagina: estado.pagina, orden: estado.orden, tam: 18 });
-    for (const k of ['q', 'categoria', 'lugar', 'negocio', 'carrera', 'favoritos'])
+    const p = new URLSearchParams({ pagina: estado.pagina, orden: estado.orden, tam: estado.tam });
+    for (const k of ['q', 'categoria', 'lugar', 'negocio', 'carrera', 'facultad', 'favoritos'])
       if (estado[k]) p.set(k, estado[k]);
     $('#pag').textContent = 'Cargando…';
     try {
@@ -102,7 +104,7 @@
       estado.pagina++;
       $('#pag').innerHTML = mas
         ? '<button class="btn btn-borde btn-sm">Cargar más</button>'
-        : d.total > 18
+        : d.total > estado.tam
           ? 'Ya viste todas las ofertas.'
           : '';
       if (mas) {
@@ -153,10 +155,10 @@
       return;
     }
     if (!UB.sinServidor) {
-      const opciones = p.opciones.map(o => `<li>${UB.esc(o.nombre)} · ${UB.dinero(o.precio)}</li>`).join('');
+      const opciones = p.opciones.map(o => `<li>${UB.esc(o.nombre)} · ${UB.dinero(o.precio)} ${o.descripcion?`<small>${UB.esc(o.descripcion)}</small>`:''}</li>`).join('');
       const html = `<div class="resumen-plato"><div class="detalle-foto">${UB.foto(p.imagen,p.nombre_categoria,p.nombre_producto)}</div>
         <div><b>${UB.esc(p.nombre_negocio)}</b><p>${UB.esc(p.descripcion_publicacion || p.descripcion_producto)}</p></div></div>
-        <div class="lugar"><b>${UB.esc(p.nombre_lugar_entrega)} · ${UB.fecha(p.fecha_entrega_publicacion)}</b></div>
+        <div class="lugar"><b>${UB.esc(p.nombre_lugar_entrega)} · ${UB.fecha(p.fecha_entrega_publicacion)}</b><p>${UB.esc(p.descripcion_lugar_entrega||'')}</p><p>${UB.esc(p.indicaciones_entrega_publicacion||'')}</p>${p.ruta_imagen_lugar_entrega?`<div class="detalle-foto">${UB.foto(p.ruta_imagen_lugar_entrega,'',p.nombre_lugar_entrega)}</div>`:''}</div>
         <p>Solicitudes hasta ${UB.fecha(p.fecha_limite_solicitud_publicacion)}</p>
         <p>Disponibilidad: ${p.cantidad_disponible == null ? 'Consultar al vendedor' : UB.esc(p.cantidad_disponible)}</p>
         ${p.imagenes?.length > 1 ? `<details class="mas"><summary>Más fotos (${p.imagenes.length})</summary><div class="galeria-producto">${p.imagenes.map((img,i)=>UB.foto(img,p.nombre_categoria,'Foto '+(i+1))).join('')}</div></details>` : ''}
@@ -303,10 +305,19 @@
     estado.pagina = 1;
     cargar();
   });
-  $('#f-carrera').innerHTML += (inicio.carreras || [])
-    .map((c) => `<option value="${c.id_carrera}">${UB.esc(c.nombre_carrera)}</option>`)
-    .join('');
-  $('#f-carrera').value = estado.carrera;
+  const facultades=inicio.facultades||[];
+  $('#f-facultad-grupo').hidden=facultades.length===0;
+  $('#f-facultad').innerHTML='<option value="">Todas las facultades</option>'+facultades.map(f=>`<option value="${f.id_facultad}">${UB.esc(f.nombre_facultad)}</option>`).join('');
+  if(!facultades.some(f=>String(f.id_facultad)===estado.facultad))estado.facultad='';
+  $('#f-facultad').value=estado.facultad;
+  function carreras(){
+    const lista=(inicio.carreras||[]).filter(c=>!estado.facultad||String(c.id_facultad)===estado.facultad);
+    if(!lista.some(c=>String(c.id_carrera)===estado.carrera))estado.carrera='';
+    $('#f-carrera').innerHTML='<option value="">Todas las carreras</option>'+lista.map(c=>`<option value="${c.id_carrera}">${UB.esc(c.nombre_carrera)}</option>`).join('');
+    $('#f-carrera').value=estado.carrera;
+  }
+  carreras();
+  $('#f-facultad').onchange=()=>{estado.facultad=$('#f-facultad').value;estado.carrera='';carreras();cargar();};
   $('#f-carrera').onchange = () => {
     estado.carrera = $('#f-carrera').value;
     estado.pagina = 1;
@@ -324,6 +335,8 @@
       lugar: '',
       negocio: '',
       carrera: '',
+      facultad: '',
+      tam: 18,
       favoritos: '',
       orden: 'relevancia',
       pagina: 1,
@@ -331,7 +344,8 @@
     $('#f-orden').value = 'relevancia';
     if (location.search) location.href = 'catalogo.html';
     $('#q').value = '';
-    $('#f-carrera').value = '';
+    $('#f-facultad').value = '';
+    carreras();
     pintarFiltros();
     cargar();
   };

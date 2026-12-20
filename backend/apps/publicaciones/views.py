@@ -62,3 +62,16 @@ def mis_publicaciones(request):
                 asociar_fotos(producto, rutas)
         return Response(resultado, status=201)
     return Response(crear_publicacion(request.user.usuario, entrada.validated_data), status=201)
+
+
+@api_view(['PATCH'])
+@authentication_classes([TokenUniBite])
+@permission_classes([PuedeCrearPublicacion])
+def editar(request, id_publicacion):
+    from .serializers import PublicacionEdicion
+    from .services import editar_publicacion
+    if not 1 <= id_publicacion <= 9223372036854775807:
+        return Response({'detail': 'Publicación no encontrada.'}, status=404)
+    entrada = PublicacionEdicion(data=request.data)
+    entrada.is_valid(raise_exception=True)
+    return Response(editar_publicacion(request.user.usuario, id_publicacion, entrada.validated_data))
