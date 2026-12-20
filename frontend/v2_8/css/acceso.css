@@ -38,3 +38,109 @@ body.acceso {display:block;min-height:100vh;background:linear-gradient(120deg,#e
 .acceso [hidden] {display:none!important;}
 @media(max-width:1100px){.acceso-panel:before,.acceso-panel:after{display:none;}}
 @media(max-width:600px){.acceso-caja{padding:1.25rem;}.acceso-panel{padding:1rem .75rem 2rem;}.acceso-caja .fila-campos{display:block;}}
+
+/* Alinear los campos de registro cuando uno incluye texto de ayuda. */
+#form-registro .fila-campos > .campo {
+  align-self: start;
+}
+
+.revision-cuenta {
+  width: min(520px, calc(100% - 2rem));
+  max-height: 85vh;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 24px;
+  padding: 2rem;
+  color: #173d2c;
+  background: #fff;
+  box-shadow: 0 20px 60px #173d2c40;
+}
+
+.revision-cuenta::backdrop {
+  background: #102b20a6;
+}
+
+.revision-cuenta h2 {
+  margin: 0 0 .5rem;
+}
+
+.revision-cuenta p {
+  color: #687a70;
+}
+
+.revision-datos {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.8;
+  background: #f4f8f1;
+  border-radius: 14px;
+  padding: 1rem;
+}
+
+.revision-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .75rem;
+  margin-top: 1.25rem;
+}
+
+.revision-marca {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-bottom: 1.4rem;
+  color: #397050;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+}
+
+.revision-marca img {
+  width: 34px;
+  height: 34px;
+}
+
+.revision-datos {
+  margin: 1.4rem 0;
+  padding: .35rem 1rem;
+}
+
+.revision-fila {
+  display: grid;
+  grid-template-columns: 105px minmax(0, 1fr);
+  gap: .75rem;
+  padding: .65rem 0;
+  border-bottom: 1px solid #dfe9df;
+}
+
+.revision-fila:last-child {
+  border-bottom: 0;
+}
+
+.revision-fila dt {
+  font-weight: 700;
+  color: #244d35;
+}
+
+.revision-fila dd {
+  margin: 0;
+  color: #52665a;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .revision-cuenta {
+    padding: 1.4rem;
+  }
+
+  .revision-fila {
+    grid-template-columns: 1fr;
+    gap: .1rem;
+  }
+
+  .revision-acciones button {
+    width: 100%;
+  }
+}

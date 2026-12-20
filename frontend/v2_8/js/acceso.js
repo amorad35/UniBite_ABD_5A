@@ -130,6 +130,92 @@
     if (!f.reportValidity()) return;
     const d = Object.fromEntries(new FormData(f));
     if(d.contrasena!==d.repetir){$('#error-registro').textContent='Las contraseñas no coinciden.';return;}
+        const tipo = $('#tipo-persona').selectedOptions[0]?.textContent || '';
+    const facultad = $('#campo-facultad').hidden
+      ? 'No aplica'
+      : $('#facultad').selectedOptions[0]?.textContent || '';
+    const carrera = $('#campo-carrera').hidden
+      ? 'No aplica'
+      : $('#carrera').selectedOptions[0]?.textContent || '';
+
+    const resumen = [
+      'Revisa tus datos antes de crear la cuenta:',
+      '',
+      `Nombres: ${d.nombres}`,
+      `Apellidos: ${d.apellidos}`,
+      `Soy: ${tipo}`,
+      `Facultad: ${facultad}`,
+      `Carrera: ${carrera}`,
+      `Correo: ${d.correo}`,
+      `Teléfono: ${d.telefono || 'No indicado'}`,
+      '',
+      'Pulsa Aceptar para crear la cuenta o Cancelar para corregir los datos.',
+    ].join('\n');
+
+    const confirmado = await new Promise((resolve) => {
+      const dialogo = document.createElement('dialog');
+      dialogo.className = 'revision-cuenta';
+      dialogo.setAttribute('aria-labelledby', 'revision-titulo');
+
+      dialogo.innerHTML = `
+                <div class="revision-marca">
+          <img src="assets/img/logo.svg" alt="">
+          <span>UNIBITE · TU CUENTA</span>
+        </div>
+        <h2 id="revision-titulo">¡Ya casi estás!</h2>
+        <p>Revisa tus datos para comenzar en UniBite.</p>
+        <dl class="revision-datos"></dl>
+        <div class="revision-acciones">
+          <button type="button" class="btn btn-borde" data-accion="editar">
+            Volver a editar
+          </button>
+          <button type="button" class="btn btn-accion" data-accion="confirmar">
+            Confirmar y crear cuenta
+          </button>
+        </div>
+      `;
+
+            const campos = [
+        ['Nombres', d.nombres],
+        ['Apellidos', d.apellidos],
+        ['Soy', tipo],
+        ['Facultad', facultad],
+        ['Carrera', carrera],
+        ['Correo', d.correo],
+        ['Teléfono', d.telefono || 'No indicado'],
+      ];
+
+      const lista = dialogo.querySelector('.revision-datos');
+
+      campos.forEach(([etiqueta, valor]) => {
+        const fila = document.createElement('div');
+        fila.className = 'revision-fila';
+
+        const titulo = document.createElement('dt');
+        titulo.textContent = etiqueta;
+
+        const dato = document.createElement('dd');
+        dato.textContent = valor;
+
+        fila.append(titulo, dato);
+        lista.appendChild(fila);
+      });
+
+      dialogo.querySelector('[data-accion="editar"]').onclick = () => dialogo.close('editar');
+      dialogo.querySelector('[data-accion="confirmar"]').onclick = () => dialogo.close('confirmar');
+      dialogo.addEventListener('close', () => {
+        const aceptado = dialogo.returnValue === 'confirmar';
+        dialogo.remove();
+        resolve(aceptado);
+      }, { once: true });
+
+      document.body.appendChild(dialogo);
+      dialogo.showModal();
+      dialogo.querySelector('[data-accion="editar"]').focus();
+    });
+
+    if (!confirmado) return;
+
     const datos = {
       nombres: d.nombres,
       apellidos: d.apellidos,
