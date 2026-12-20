@@ -49,6 +49,12 @@ const PedidosReal = (() => {
     else if(!vendedor&&estado==='Contrapropuesta pendiente')acciones.push(['aceptar_contrapropuesta','Elegir cantidades'],['rechazar_contrapropuesta','Rechazar propuesta']);
     if(!vendedor&&((pendientes&&!vencido)||estado==='Confirmado'))acciones.push(['cancelar',estado==='Confirmado'?'Solicitar cancelación':'Cancelar solicitud']);
     if(vendedor&&estado==='Cancelación solicitada')acciones.push(['aceptar_cancelacion','Aceptar cancelación'],['rechazar_cancelacion','Rechazar cancelación']);
+    if(!vendedor&&estado==='Confirmado')acciones.push(['ver_credencial','Ver PIN / QR']);
+    if(vendedor&&!d.pagado&&['Confirmado','No retirado','Entregado'].includes(estado))acciones.push(['registrar_pago','Registrar pago']);
+    if(vendedor&&estado==='Confirmado'){
+      acciones.push(['validar_entrega','Validar entrega']);
+      if(d.plazo_retiro_vencido)acciones.push(['no_retirado','Marcar no retirado']);
+    }
     const filas=d.detalles.map(x=>`<li><b>${E(x.nombre)}</b> · ${UB.dinero(x.precio)}<small> Solicitadas: ${x.solicitada} · Confirmadas: ${x.confirmada}</small></li>`).join('');
     const c=d.contrapropuesta;
     const html=`<p>${UB.estado(estado)}</p><h3>${E(d.titulo)}</h3><p>${vendedor?'Comprador: '+E(d.comprador):'Negocio: '+E(d.negocio)}</p>
@@ -56,7 +62,8 @@ const PedidosReal = (() => {
       <ul class="lista-simple">${filas}</ul><p><b>Total: ${UB.dinero(d.total)}</b></p>${d.observacion?`<p>Nota: ${E(d.observacion)}</p>`:''}
       ${c?`<h3>Contrapropuesta · ${E(c.estado)}</h3><p>${E(c.observacion)}</p><ul>${c.detalles.map(x=>`<li>${E(x.nombre)} · ${x.cantidad} × ${UB.dinero(x.precio)}</li>`).join('')}</ul>${c.respuesta?`<p>${E(c.respuesta)}</p>`:''}`:''}
       ${pendientes&&vencido?'<p class="texto-suave">El plazo terminó. Registra el vencimiento para liberar reservas de contrapropuestas.</p>':''}
-      ${estado==='Confirmado'?'<p class="texto-suave">Pago y validación de entrega se habilitan en la Fase 5.</p>':''}
+      ${['Confirmado','Entregado','No retirado','Cancelación solicitada','Cancelado'].includes(estado)?`<p><b>${EntregasReal.textoPago(d)}</b></p>`:''}
+      ${estado==='Confirmado'&&d.plazo_retiro_vencido?'<p class="texto-suave">El plazo de retiro terminó. El PIN y QR siguen activos mientras el pedido continúe confirmado.</p>':''}
       <details class="mas"><summary>Historial del pedido</summary><ul>${d.historial.map(h=>`<li>${E(h.id_estado_pedido_nuevo__nombre_estado_pedido)} · ${UB.fecha(h.fecha_historial_estado_pedido)}</li>`).join('')}</ul></details><p id="pedido-error" class="error-campo" role="alert"></p>`;
     const {el}=UB.cajon({titulo:E(d.codigo_pedido),html,pie:acciones.map(([a,t])=>`<button type="button" data-accion-pedido="${a}" class="btn ${['confirmar','aceptar_contrapropuesta'].includes(a)?'btn-accion':'btn-borde'}">${E(t)}</button>`).join('')});
     async function enviar(datos){
@@ -65,6 +72,20 @@ const PedidosReal = (() => {
     }
     el.querySelectorAll('[data-accion-pedido]').forEach(b=>b.onclick=async()=>{
       const a=b.dataset.accionPedido;
+      const volver=()=>mostrar(d,vendedor,alCambiar);
+      const actualiza=nuevo=>{alCambiar();mostrar(nuevo,vendedor,alCambiar);};
+      if(a==='ver_credencial'){EntregasReal.comprador(d,volver);return;}
+      if(a==='registrar_pago'){EntregasReal.pago(d,actualiza,volver);return;}
+      if(a==='validar_entrega'){
+        EntregasReal.abrir(d,alCambiar,()=>abrir(d.id_pedido,vendedor,alCambiar));return;
+      }
+      if(a==='no_retirado'){
+        if(!window.confirm('¿Marcar '+d.codigo_pedido+' como no retirado? El PIN y QR se desactivarán. No se recuperan unidades ni se realiza devolución automática.'))return;
+        b.disabled=true;
+        try{actualiza(await UB.api(base+d.id_pedido+'/no-retirado/',{metodo:'POST',datos:{}}));UB.aviso('Pedido marcado como no retirado.');}
+        catch(e){el.querySelector('#pedido-error').textContent=e.message;b.disabled=false;}
+        return;
+      }
       if(a==='contrapropuesta'||a==='aceptar_contrapropuesta'){
         const opciones=a==='contrapropuesta'?d.opciones.map(o=>({...o,inicial:d.detalles.find(x=>x.id_detalle_publicacion===o.id_detalle_publicacion)?.solicitada||0})):c.detalles.map(o=>({...o,inicial:o.cantidad,maximo:o.cantidad}));
         cantidadesFormulario(a==='contrapropuesta'?'Proponer cantidades':'Aceptar contrapropuesta',opciones,'',
@@ -97,7 +118,7 @@ const PedidosReal = (() => {
     let pagina=1,version=0;
     const estados=['Pendiente','Contrapropuesta pendiente','Confirmado','Cancelación solicitada','Cancelado','Rechazado','Expirado','Entregado','No retirado'];
     vista.classList.add('vista-pedidos-real');
-    vista.innerHTML=`<div class="vista-cab"><div><h1>${vendedor?'Pedidos recibidos':'Mis pedidos'}</h1><p id="resumen-pedidos" aria-live="polite"></p></div><button class="btn btn-borde" id="actualizar-pedidos">Actualizar</button></div>
+    vista.innerHTML=`<div class="vista-cab"><div><h1>${vendedor?'Pedidos recibidos':'Mis pedidos'}</h1><p id="resumen-pedidos" aria-live="polite"></p></div><div class="herramientas">${vendedor?'<button class="btn btn-borde" id="configurar-pagos">Modalidades de pago</button>':''}<button class="btn btn-borde" id="actualizar-pedidos">Actualizar</button></div></div>
       <form class="herramientas" id="filtros-pedidos"><input type="search" class="control" maxlength="150" id="buscar-pedidos" aria-label="Buscar pedidos" placeholder="Buscar código, publicación o negocio"><select class="control" id="estado-pedidos" aria-label="Estado"><option value="curso" ${vendedor?'':'selected'}>En curso</option>${estados.map(e=>`<option>${E(e)}</option>`).join('')}<option value="" ${vendedor?'selected':''}>Todos los pedidos</option></select><button class="btn btn-borde" type="submit">Buscar</button></form>
       <div id="resultados-pedidos" aria-live="polite"></div><div class="paginacion-pedidos" id="paginacion-pedidos" hidden><button class="btn btn-borde" id="prev-pedidos">Anterior</button><span id="pagina-pedidos"></span><button class="btn btn-borde" id="next-pedidos">Siguiente</button></div>`;
     const $=sel=>vista.querySelector(sel);
@@ -124,6 +145,8 @@ const PedidosReal = (() => {
     $('#filtros-pedidos').onsubmit=e=>{e.preventDefault();filtrar();};
     $('#estado-pedidos').onchange=filtrar;
     $('#actualizar-pedidos').onclick=render;
+    const configurar=$('#configurar-pagos');
+    if(configurar)configurar.onclick=()=>EntregasReal.configuracion(()=>{document.querySelector('.cajon [data-cerrar]')?.click();render();});
     $('#prev-pedidos').onclick=()=>{if(pagina>1){pagina--;render();}};
     $('#next-pedidos').onclick=()=>{pagina++;render();};
     return render();
