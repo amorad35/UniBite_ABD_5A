@@ -41,8 +41,8 @@ class PublicacionEntrada(serializers.Serializer):
         fechas = [datos[k] for k in ('fecha_limite_solicitud_publicacion', 'fecha_limite_resolucion_publicacion', 'fecha_entrega_publicacion', 'fecha_limite_retiro_publicacion')]
         if fechas[0] <= timezone.now():
             raise serializers.ValidationError({'fecha_limite_solicitud_publicacion': 'El plazo de solicitudes debe ser futuro.'})
-        if fechas != sorted(fechas):
-            raise serializers.ValidationError('Las fechas deben seguir el orden solicitudes, resolución, entrega y retiro.')
+        if any(anterior >= siguiente for anterior, siguiente in zip(fechas, fechas[1:])):
+            raise serializers.ValidationError('Cada fecha y hora debe ser posterior a la etapa anterior: solicitudes, respuesta, entrega y retiro.')
         return datos
 
 

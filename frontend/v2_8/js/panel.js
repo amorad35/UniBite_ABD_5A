@@ -131,23 +131,118 @@
         }catch(err){if(!['#/publicaciones','#/pedidos'].includes(location.hash))vista.innerHTML=`<div class="vacio">${UB.esc(err.message)}</div>`;}
       };
       const abrirPublicacion=async (preseleccion,recargar)=>{
-        try{
+        try {
           const d=await UB.api('/emprendedor/publicaciones/');
           if(!d.productos.length){UB.aviso('Activa o crea un producto primero.','mal');return;}
-          const local=h=>{const x=new Date(Date.now()+h*3600000);return new Date(+x-x.getTimezoneOffset()*60000).toISOString().slice(0,16);};
           const opciones=(items,id,nombre)=>items.map(x=>`<option value="${x[id]}">${UB.esc(x[nombre])}</option>`).join('');
-          const caja=formularioCajon({titulo:'Nueva publicación',textoBoton:'Publicar',campos:`<label class="campo"><span>Producto</span><select name="id_producto" required>${d.productos.map(p=>`<option value="${p.id_producto}">${UB.esc(p.nombre_producto)} · ${UB.dinero(p.precio_producto)}</option>`).join('')}</select></label><label class="campo"><span>Título</span><input name="titulo_publicacion" maxlength="150" required></label><label class="campo"><span>Descripción (opcional)</span><textarea name="descripcion_publicacion" maxlength="10000"></textarea></label><div id="opciones-publicacion"></div><div class="fila-campos"><label class="campo"><span>Punto de entrega</span><select name="id_lugar_entrega" required>${opciones(d.lugares,'id_lugar_entrega','nombre_lugar_entrega')}</select><span id="detalle-lugar"></span></label><label class="campo"><span>Disponibilidad</span><select name="id_tipo_disponibilidad" required>${opciones(d.tipos_disponibilidad,'id_tipo_disponibilidad','nombre_tipo_disponibilidad')}</select></label></div><div class="fila-campos"><label class="campo"><span>Cantidad límite</span><input type="number" name="cantidad_limite_publicacion" min="1" max="2147483647" value="20" required></label><label class="casilla"><input type="checkbox" name="mostrar_disponibilidad_publicacion" checked> Mostrar unidades disponibles</label></div><label class="campo"><span>Indicaciones de entrega</span><input name="indicaciones_entrega_publicacion" maxlength="10000" placeholder="Ej.: junto a la puerta de la biblioteca"></label><div><p class="texto-suave">Horarios sugeridos</p><div class="ub-tabs"><button type="button" class="chip" data-turno="0">Próximas horas</button><button type="button" class="chip" data-turno="1">Mañana</button><button type="button" class="chip" data-turno="2">Pasado mañana</button></div></div><div class="fila-campos"><label class="campo"><span>Recibir solicitudes hasta</span><input type="datetime-local" name="fecha_limite_solicitud_publicacion" value="${local(24)}" required></label><label class="campo"><span>Responder hasta</span><input type="datetime-local" name="fecha_limite_resolucion_publicacion" value="${local(26)}" required></label></div><div class="fila-campos"><label class="campo"><span>Entrega</span><input type="datetime-local" name="fecha_entrega_publicacion" value="${local(28)}" required></label><label class="campo"><span>Retiro hasta</span><input type="datetime-local" name="fecha_limite_retiro_publicacion" value="${local(29)}" required></label></div>${fotosCampos}`,alGuardar:async f=>{const fd=archivos(f);for(const k of [...fd.keys()])if(k.startsWith('fecha_'))fd.set(k,new Date(fd.get(k)).toISOString());fd.set('mostrar_disponibilidad_publicacion',String(f.elements.mostrar_disponibilidad_publicacion.checked));const checks=[...f.querySelectorAll('[data-var-pub]')];if(checks.length){const ids=checks.filter(x=>x.checked).map(x=>Number(x.value));if(!ids.length)throw Error('Selecciona al menos una variedad.');fd.set('variantes',JSON.stringify(ids));}const r=await UB.api('/emprendedor/publicaciones/',{metodo:'POST',formulario:fd});UB.aviso(r.mensaje);recargar();}});
-          const {f}=caja;if(preseleccion)f.elements.id_producto.value=preseleccion;
-          const completar=()=>{const p=d.productos.find(x=>String(x.id_producto)===f.elements.id_producto.value);if(!p)return;f.elements.titulo_publicacion.value=p.nombre_producto;
+          const camposHorario=[
+            ['solicitud','Recibir solicitudes hasta'], ['resolucion','Responder hasta'],
+            ['entrega','Entrega'], ['retiro','Retiro hasta']
+          ];
+          const caja=formularioCajon({
+            titulo:'Nueva publicación', textoBoton:'Publicar',
+            campos:`<label class="campo"><span>Producto</span><select name="id_producto" required><option value="">Seleccionar producto</option>${d.productos.map(p=>`<option value="${p.id_producto}">${UB.esc(p.nombre_producto)} · ${UB.dinero(p.precio_producto)}</option>`).join('')}</select></label>
+              <label class="campo"><span>Título</span><input name="titulo_publicacion" maxlength="150" required></label>
+              <label class="campo"><span>Descripción (opcional)</span><textarea name="descripcion_publicacion" maxlength="10000"></textarea></label><div id="opciones-publicacion"></div>
+              <div class="fila-campos"><label class="campo"><span>Punto de entrega</span><select name="id_lugar_entrega" required><option value="">Seleccionar punto de entrega</option>${opciones(d.lugares,'id_lugar_entrega','nombre_lugar_entrega')}</select><span id="detalle-lugar"></span></label>
+              <label class="campo"><span>Disponibilidad</span><select name="id_tipo_disponibilidad" required><option value="">Seleccionar disponibilidad</option>${opciones(d.tipos_disponibilidad,'id_tipo_disponibilidad','nombre_tipo_disponibilidad')}</select></label></div>
+              <div class="fila-campos"><label class="campo"><span>Cantidad límite</span><input type="number" name="cantidad_limite_publicacion" min="1" max="2147483647" value="20" required></label><label class="casilla"><input type="checkbox" name="mostrar_disponibilidad_publicacion" checked> Mostrar unidades disponibles</label></div>
+              <label class="campo"><span>Indicaciones de entrega</span><input name="indicaciones_entrega_publicacion" maxlength="10000" placeholder="Ej.: junto a la puerta de la biblioteca"></label>
+              <div><p class="texto-suave">Horarios sugeridos</p><div class="ub-tabs"><button type="button" class="chip" data-turno="0">Próximas horas</button><button type="button" class="chip" data-turno="1">Mañana</button><button type="button" class="chip" data-turno="2">Pasado mañana</button></div></div>
+              <div>${camposHorario.map(([clave,titulo])=>`<div class="campo"><span>${titulo}</span><div class="fila-campos"><input type="date" name="fecha_${clave}" aria-label="Fecha: ${titulo}" required><div class="hora-entrada"><input type="text" name="hora_${clave}" aria-label="Hora: ${titulo}" placeholder="HH:MM" autocomplete="off" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" title="Escribe la hora en formato 24 horas, por ejemplo 14:30" required><button type="button" class="btn btn-borde hora-abrir" data-seleccionar-hora="${clave}" aria-label="Seleccionar hora: ${titulo}">Elegir hora</button></div></div></div>`).join('')}</div>`,
+            alGuardar:async f=>{
+              const fd=new FormData(f);
+              const nombres=['fecha_limite_solicitud_publicacion','fecha_limite_resolucion_publicacion','fecha_entrega_publicacion','fecha_limite_retiro_publicacion'];
+              camposHorario.forEach(([clave],i)=>{
+                const fecha=f.elements['fecha_'+clave].value,hora=f.elements['hora_'+clave].value;
+                const instante=new Date(fecha+'T'+hora+':00');
+                if(Number.isNaN(instante.getTime()))throw Error('Revisa las fechas y horas.');
+                fd.set(nombres[i],instante.toISOString());
+                fd.delete('fecha_'+clave);fd.delete('hora_'+clave);
+              });
+              fd.set('mostrar_disponibilidad_publicacion',String(f.elements.mostrar_disponibilidad_publicacion.checked));
+              const checks=[...f.querySelectorAll('[data-var-pub]')];
+              if(checks.length){const ids=checks.filter(x=>x.checked).map(x=>Number(x.value));if(!ids.length)throw Error('Selecciona al menos una variedad.');fd.set('variantes',JSON.stringify(ids));}
+              const r=await UB.api('/emprendedor/publicaciones/',{metodo:'POST',formulario:fd});UB.aviso(r.mensaje);recargar();
+            }
+          });
+          const {f}=caja;
+          if(preseleccion)f.elements.id_producto.value=String(preseleccion);
+          const completar=()=>{
+            const p=d.productos.find(x=>String(x.id_producto)===f.elements.id_producto.value);
+            if(!p){$('#opciones-publicacion',f).replaceChildren();return;}
+            f.elements.titulo_publicacion.value=p.nombre_producto;
             const activas=p.variantes.filter(v=>v.estado_variante_producto);
             $('#opciones-publicacion',f).innerHTML=activas.length?'<h3>Variedades de la oferta</h3>'+activas.map(v=>`<label class="casilla"><input type="checkbox" data-var-pub value="${v.id_variante_producto}" checked> ${UB.esc(v.nombre_variante_producto)} · ${UB.dinero(v.precio_variante_producto)}</label>`).join(''):`<p class="texto-suave">${p.variantes.length?'Este producto no tiene variedades activas.':'Precio base: '+UB.dinero(p.precio_producto)}</p>`;
           };
           const verLugar=()=>{const l=d.lugares.find(x=>String(x.id_lugar_entrega)===f.elements.id_lugar_entrega.value);$('#detalle-lugar',f).innerHTML=l?`<small>${UB.esc(l.descripcion_lugar_entrega||'')}</small>${l.ruta_imagen_lugar_entrega?`<div class="detalle-foto">${UB.foto(l.ruta_imagen_lugar_entrega,'',l.nombre_lugar_entrega)}</div>`:''}`:'';};
-          f.elements.id_lugar_entrega.onchange=verLugar;verLugar();
-          f.elements.id_producto.onchange=completar;completar();
-          f.querySelectorAll('[data-turno]').forEach(b=>b.onclick=()=>{const dia=Number(b.dataset.turno);[...f.querySelectorAll('input[type=datetime-local]')].forEach((inp,i)=>{const x=new Date();if(dia){x.setDate(x.getDate()+dia);x.setHours(10+i,0,0,0);}else x.setHours(x.getHours()+i+1,0,0,0);inp.value=new Date(+x-x.getTimezoneOffset()*60000).toISOString().slice(0,16);});});
-          pasos(caja,[['Producto',0,4],['Entrega y cupo',4,7],['Horarios',7,10],['Foto opcional',10]]);
-        }catch(err){UB.aviso(err.message,'mal');}
+          f.elements.id_lugar_entrega.onchange=verLugar;
+          f.elements.id_producto.onchange=completar;
+          completar();verLugar();
+          f.querySelectorAll('[data-seleccionar-hora]').forEach(b=>b.onclick=()=>{
+            const campo=f.elements['hora_'+b.dataset.seleccionarHora];
+            const actual=/^([01][0-9]|2[0-3]):([0-5][0-9])$/.exec(campo.value);
+            let hora=actual?actual[1]:null, minuto=actual?actual[2]:null;
+            const dialogo=document.createElement('dialog');
+            dialogo.className='selector-hora';
+            dialogo.setAttribute('aria-labelledby','selector-hora-titulo');
+            dialogo.innerHTML=`<h2 id="selector-hora-titulo">Seleccionar hora</h2>
+              <p>Formato de 24 horas</p>
+              <div class="selector-hora-columnas">
+                <div><b id="selector-etiqueta-horas">Hora</b><div class="selector-hora-lista" role="group" aria-labelledby="selector-etiqueta-horas" data-lista-hora></div></div>
+                <div><b id="selector-etiqueta-minutos">Minutos</b><div class="selector-hora-lista" role="group" aria-labelledby="selector-etiqueta-minutos" data-lista-minuto></div></div>
+              </div>
+              <p class="selector-hora-valor" aria-live="polite"></p>
+              <div class="selector-hora-acciones"><button type="button" class="btn btn-borde" data-cancelar-hora>Cancelar</button><button type="button" class="btn btn-accion" data-aceptar-hora disabled>Aceptar</button></div>`;
+            const listaHora=dialogo.querySelector('[data-lista-hora]');
+            const listaMinuto=dialogo.querySelector('[data-lista-minuto]');
+            const botonAceptar=dialogo.querySelector('[data-aceptar-hora]');
+            function actualizar(){
+              dialogo.querySelector('.selector-hora-valor').textContent='Selección: '+(hora??'--')+':'+(minuto??'--');
+              botonAceptar.disabled=hora===null||minuto===null;
+              dialogo.querySelectorAll('[data-hora]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.hora===hora)));
+              dialogo.querySelectorAll('[data-minuto]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.minuto===minuto)));
+            }
+            function llenar(lista,cantidad,tipo){
+              for(let i=0;i<cantidad;i++){
+                const valor=String(i).padStart(2,'0');
+                const opcion=document.createElement('button');
+                opcion.type='button';opcion.className='selector-hora-opcion';opcion.textContent=valor;
+                opcion.dataset[tipo]=valor;
+                opcion.setAttribute('aria-label',(tipo==='hora'?'Hora ':'Minutos ')+valor);
+                opcion.onclick=()=>{if(tipo==='hora')hora=valor;else minuto=valor;actualizar();};
+                lista.appendChild(opcion);
+              }
+            }
+            llenar(listaHora,24,'hora');llenar(listaMinuto,60,'minuto');actualizar();
+            dialogo.querySelector('[data-cancelar-hora]').onclick=()=>dialogo.close('cancelar');
+            botonAceptar.onclick=()=>dialogo.close('aceptar');
+            dialogo.addEventListener('close',()=>{
+              if(dialogo.returnValue==='aceptar'&&campo.isConnected){
+                campo.value=hora+':'+minuto;
+                campo.dispatchEvent(new Event('input',{bubbles:true}));
+                campo.dispatchEvent(new Event('change',{bubbles:true}));
+              }
+              dialogo.remove();
+              if(b.isConnected)b.focus();
+            },{once:true});
+            document.body.appendChild(dialogo);dialogo.showModal();
+            if(hora!==null)listaHora.querySelector('[data-hora="'+hora+'"]')?.scrollIntoView({block:'nearest'});
+            if(minuto!==null)listaMinuto.querySelector('[data-minuto="'+minuto+'"]')?.scrollIntoView({block:'nearest'});
+            dialogo.querySelector('[data-cancelar-hora]').focus();
+          });
+          f.querySelectorAll('[data-turno]').forEach(b=>b.onclick=()=>{
+            const dia=Number(b.dataset.turno);
+            camposHorario.forEach(([clave],i)=>{
+              const x=new Date();
+              if(dia){x.setDate(x.getDate()+dia);x.setHours(10+i,0,0,0);}else x.setHours(x.getHours()+i+1,0,0,0);
+              const local=new Date(+x-x.getTimezoneOffset()*60000).toISOString();
+              f.elements['fecha_'+clave].value=local.slice(0,10);
+              f.elements['hora_'+clave].value=local.slice(11,16);
+            });
+          });
+          pasos(caja,[['Producto',0,4],['Entrega y cupo',4,7],['Horarios',7,9]]);
+        } catch(err){UB.aviso(err.message,'mal');}
       };
       const renderPublicaciones=async()=>{
         try{
