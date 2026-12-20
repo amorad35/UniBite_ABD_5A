@@ -8,3 +8,5 @@ urlpatterns = [
 ]
 
 urlpatterns += [path('emprendedor/publicaciones/', views.mis_publicaciones, name='emprendedor_publicaciones')]
+
+urlpatterns += [path('emprendedor/publicaciones/<int:id_publicacion>/', views.editar, name='editar-publicacion')]
