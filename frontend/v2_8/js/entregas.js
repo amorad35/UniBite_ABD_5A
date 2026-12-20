@@ -7,6 +7,19 @@ const EntregasReal = (() => {
   const textoPago=d=>d.pagado?'Pago registrado · '+E(d.modalidad_pago):'Pago pendiente';
   const opcionesPago=d=>d.modalidades_pago.map(m=>`<button type="button" class="chip" aria-pressed="false" data-modo-pago="${E(m.id_modalidad_pago)}">${E(m.nombre_modalidad_pago)}</button>`).join('');
 
+  function confirmarPago(d) {
+    return new Promise(resolve=>{
+      const dialogo=document.createElement('dialog');
+      dialogo.className='confirmar-pago';
+      dialogo.setAttribute('aria-labelledby','titulo-confirmar-pago');
+      dialogo.innerHTML=`<h2 id="titulo-confirmar-pago">Confirmar pago recibido</h2><p>¿Ya recibiste el pago externo de <b>${UB.dinero(d.total)}</b>?</p><p class="texto-suave">Regístralo únicamente después de recibirlo.</p><div class="confirmar-pago-acciones"><button type="button" class="btn btn-borde" data-cancelar>Cancelar</button><button type="button" class="btn btn-accion" data-confirmar>Confirmar pago</button></div>`;
+      dialogo.querySelector('[data-cancelar]').onclick=()=>dialogo.close('cancelar');
+      dialogo.querySelector('[data-confirmar]').onclick=()=>dialogo.close('confirmar');
+      dialogo.addEventListener('close',()=>{const aceptado=dialogo.returnValue==='confirmar';dialogo.remove();resolve(aceptado);},{once:true});
+      document.body.appendChild(dialogo);dialogo.showModal();dialogo.querySelector('[data-cancelar]').focus();
+    });
+  }
+
   function controlesPago(raiz,d,actualizar) {
     let modo=null, ocupado=false;
     const guardar=$('[data-guardar-pago]',raiz);
@@ -19,8 +32,9 @@ const EntregasReal = (() => {
     });
     guardar.onclick=async()=>{
       if(!modo||ocupado)return;
-      if(!window.confirm('¿Ya recibiste el pago externo de '+UB.dinero(d.total)+'?'))return;
       ocupado=true;guardar.disabled=true;botones.forEach(b=>b.disabled=true);
+      const confirmado=await confirmarPago(d);
+      if(!confirmado||!raiz.isConnected){ocupado=false;guardar.disabled=false;botones.forEach(b=>b.disabled=false);return;}
       try {
         const nuevo=await UB.api(pagoRuta(d),{metodo:'POST',datos:{id_modalidad_pago:modo}});
         UB.aviso('Pago registrado.');actualizar(nuevo);

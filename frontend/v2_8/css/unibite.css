@@ -296,6 +296,11 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .estrellas { color: #b98a00; letter-spacing: .08em; white-space: nowrap; }
 .estrellas span { color: var(--linea); }
 
+.confirmar-pago { position: fixed; inset: 0 max(1rem, calc((min(535px, 100vw) - min(320px, calc(100vw - 2rem))) / 2)) 0 auto; margin: auto 0; box-sizing: border-box; width: min(320px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; border: 1px solid var(--linea); border-radius: 16px; padding: 1rem; background: var(--papel); color: var(--tinta); box-shadow: 0 18px 50px rgba(0,0,0,.24); }
+.confirmar-pago::backdrop { background: rgba(0,0,0,.48); }
+.confirmar-pago h2 { margin: 0 0 .75rem; font-size: 1.35rem; }
+.confirmar-pago-acciones { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+
 /* Historial de pedidos como línea de tiempo, según el diseño V3.3. */
 .linea-tiempo { list-style: none; padding: 0; margin: .5rem 0 0; border-left: 3px solid var(--linea); }
 .linea-tiempo li { position: relative; padding: 0 0 .9rem 1.1rem; font-size: .88rem; }
