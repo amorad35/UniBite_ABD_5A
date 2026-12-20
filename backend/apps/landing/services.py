@@ -3,7 +3,9 @@ from collections import Counter
 
 from django.db import connection
 
-from .models import ConfiguracionLanding
+from .models import ConfiguracionLanding, SeccionesLanding, RecomendacionesLanding
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 
 def filas(sql, params=None):
@@ -13,8 +15,58 @@ def filas(sql, params=None):
         return [dict(zip(columnas, fila)) for fila in cursor.fetchall()]
 
 
-def obtener_landing():
+CAMPOS_S={'etiqueta':'etiqueta_seccion_landing','titulo':'titulo_seccion_landing','subtitulo':'subtitulo_seccion_landing',
+    'texto_boton':'texto_boton_seccion_landing','enlace_boton':'enlace_boton_seccion_landing','imagen_url':'imagen_seccion_landing',
+    'imagen_secundaria_url':'imagen_secundaria_seccion_landing','orden':'orden_seccion_landing','visible':'visible_seccion_landing'}
+CAMPOS_R={'titulo':'titulo_recomendacion_landing','texto':'texto_recomendacion_landing','autor':'autor_recomendacion_landing',
+    'icono':'icono_recomendacion_landing','orden':'orden_recomendacion_landing','visible':'visible_recomendacion_landing'}
+
+def leer_campos(obj,campos):
+    return {k: getattr(obj,v) if getattr(obj,v) is not None else '' for k,v in campos.items()}
+
+def publicada(cfg):
+    return {'dias':cfg.dias_destacados,'cantidad':cfg.cantidad_destacados,'anuncio':cfg.anuncio or '',
+            'mostrar_anuncio':cfg.mostrar_anuncio,'correo_contacto':cfg.correo_contacto or '',
+            'secciones':[{'clave':s.clave_seccion_landing,**leer_campos(s,CAMPOS_S)} for s in SeccionesLanding.objects.order_by('orden_seccion_landing','pk')],
+            'recomendaciones':[{'id':r.pk,**leer_campos(r,CAMPOS_R)} for r in RecomendacionesLanding.objects.order_by('orden_recomendacion_landing','pk')]}
+
+def editor(cfg):
+    return {'revision':cfg.revision_borrador,'version':cfg.version_publicada,'borrador':cfg.borrador_landing is not None,
+            'contenido':cfg.borrador_landing if cfg.borrador_landing is not None else publicada(cfg)}
+
+def publicar(cfg,usuario):
+    d=cfg.borrador_landing
+    if d is None:
+        raise ValidationError('No hay borrador para publicar.')
+    ahora=timezone.now()
+    for s in d['secciones']:
+        SeccionesLanding.objects.filter(clave_seccion_landing=s['clave']).update(
+            **{campo:s[k] for k,campo in CAMPOS_S.items()},id_usuario_actualiza=usuario,
+            fecha_actualizacion_seccion_landing=ahora)
+    existentes=set(RecomendacionesLanding.objects.values_list('pk',flat=True))
+    ids={r['id'] for r in d['recomendaciones'] if r.get('id')}
+    if not ids<=existentes:
+        raise ValidationError('Una recomendación ya no existe.')
+    # Las omitidas se retiran de la portada sin perder el registro.
+    RecomendacionesLanding.objects.exclude(pk__in=ids).update(visible_recomendacion_landing=False)
+    for r in d['recomendaciones']:
+        campos={campo:r[k] for k,campo in CAMPOS_R.items()}
+        campos.update(id_usuario_registra=usuario,fecha_actualizacion_recomendacion_landing=ahora)
+        if r.get('id'):
+            RecomendacionesLanding.objects.filter(pk=r['id']).update(**campos)
+        else:
+            RecomendacionesLanding.objects.create(**campos,fecha_creacion_recomendacion_landing=ahora)
+    h=next(s for s in d['secciones'] if s['clave']=='heroe')
+    cfg.titulo_principal=h['titulo']; cfg.subtitulo_principal=h['etiqueta']; cfg.descripcion=h['subtitulo']
+    cfg.dias_destacados=d['dias']; cfg.cantidad_destacados=d['cantidad']
+    cfg.anuncio=d['anuncio']; cfg.mostrar_anuncio=d['mostrar_anuncio']; cfg.correo_contacto=d['correo_contacto']
+    cfg.id_usuario=usuario; cfg.fecha_actualizacion=cfg.fecha_publicacion_landing=ahora
+    cfg.version_publicada+=1; cfg.revision_borrador+=1; cfg.borrador_landing=None
+    cfg.save()
+
+def obtener_landing(contenido=None):
     cfg = ConfiguracionLanding.objects.get(pk=1)
+    d=contenido if contenido is not None else publicada(cfg)
     publicaciones = filas("""
         SELECT v.id_publicacion, v.id_producto, v.nombre_producto,
                v.titulo_publicacion AS titulo_mostrado,
@@ -44,7 +96,7 @@ def obtener_landing():
     for negocio in negocios:
         negocio['publicaciones_activas'] = por_negocio[negocio['id_negocio']]
     lugares = filas("""
-        SELECT id_lugar_entrega, nombre_lugar_entrega, descripcion_lugar_entrega
+        SELECT id_lugar_entrega, nombre_lugar_entrega, descripcion_lugar_entrega, ruta_imagen_lugar_entrega AS foto_lugar_entrega
         FROM unibite.lugares_entrega WHERE estado_lugar_entrega
         ORDER BY nombre_lugar_entrega
     """)
@@ -53,55 +105,41 @@ def obtener_landing():
         FROM unibite.vw_documentos_legales_vigentes ORDER BY titulo_documento_legal
     """)
 
-    # Las secciones, imágenes y botones se mantienen fijos en este avance.
-    # Solo los seis campos acordados proceden de configuracion_landing.
-    secciones = {
-        'heroe': {
-            'etiqueta': cfg.subtitulo_principal or '',
-            'titulo': cfg.titulo_principal,
-            'subtitulo': cfg.descripcion,
-            'texto_boton': 'Buscar', 'enlace_boton': 'catalogo.html',
-            'imagen_url': 'assets/fotos/mesa.jpg',
-            'imagen_secundaria_url': 'assets/fotos/empanadas.jpg',
-        },
-        'destacados': {
-            'etiqueta': 'Para descubrir', 'titulo': 'Ofertas disponibles',
-            'subtitulo': 'Publicaciones que admiten solicitudes en este momento.',
-            'texto_boton': 'Ver todo el catálogo', 'enlace_boton': 'catalogo.html',
-        },
-        'recomendaciones': {
-            'etiqueta': 'Consejos', 'titulo': 'Aprovecha UniBite',
-        },
-        'emprendimientos': {
-            'etiqueta': 'Emprendimientos', 'titulo': 'Las cocinas detrás de UniBite',
-        },
-        'puntos_entrega': {
-            'etiqueta': 'Puntos de entrega', 'titulo': 'Retira sin salir del campus',
-            'subtitulo': 'Consulta los puntos de entrega habilitados.',
-        },
-        'emprende': {
-            'etiqueta': '¿Cocinas algo rico?',
-            'titulo': 'Convierte tu receta en emprendimiento',
-            'subtitulo': 'Forma parte de la comunidad de emprendedores universitarios.',
-            'texto_boton': 'Crear mi cuenta',
-            'enlace_boton': 'acceso.html?modo=registro',
-            'imagen_url': 'assets/fotos/batidos.jpg',
-        },
-        'pie': {'titulo': 'Plataforma de emprendimientos gastronómicos estudiantiles.'},
-    }
+    ventas=filas("""
+        SELECT p.id_producto, sum(dp.cantidad_confirmada_detalle_pedido) AS unidades
+        FROM unibite.pedidos pe
+        JOIN unibite.estados_pedido ep USING (id_estado_pedido)
+        JOIN unibite.confirmaciones_entrega ce USING (id_pedido)
+        JOIN unibite.detalle_pedido dp USING (id_pedido)
+        JOIN unibite.publicaciones p ON p.id_publicacion=pe.id_publicacion
+        WHERE ep.nombre_estado_pedido='Entregado'
+          AND ce.fecha_validacion_confirmacion_entrega >= CURRENT_TIMESTAMP - (%s * interval '1 day')
+        GROUP BY p.id_producto
+    """,[d['dias']])
+    ranking={v['id_producto']:v['unidades'] for v in ventas}
+    unicos={}
+    for p in publicaciones:
+        unicos.setdefault(p['id_producto'],p)
+    ofertas=list(unicos.values())
+    destacados=sorted(ofertas,key=lambda p:-ranking.get(p['id_producto'],0))
+    vendidos=[p for p in destacados if ranking.get(p['id_producto'],0)>0]
+    destacados=(vendidos or destacados)[:d['cantidad']]
+    secciones={s['clave']:dict(s) for s in d['secciones'] if s['visible']}
+    if 'destacados' in secciones:
+        s=secciones['destacados']
+        if vendidos:
+            s['subtitulo']=(s['subtitulo']+' ' if s['subtitulo'] else '')+f"Según unidades de pedidos entregados en los últimos {d['dias']} días."
+        else:
+            s.update(etiqueta='Para descubrir',titulo='Descubre estos productos',
+                subtitulo='Aún no hay ventas entregadas de estas ofertas en el período seleccionado.')
     return {
-        'orden': list(secciones), 'secciones': secciones,
-        'anuncio': cfg.anuncio if cfg.mostrar_anuncio else None,
-        'correo_contacto': cfg.correo_contacto,
-        'destacados': publicaciones[:4],
-        'ofertas': publicaciones[:4],
-        # Consejos editoriales fijos, no testimonios ni registros simulados.
-        'recomendaciones': [
-            {'icono': '⏰', 'titulo': 'Pide antes del receso',
-             'texto': 'Revisa la hora límite de solicitud de cada publicación.'},
-            {'icono': '📍', 'titulo': 'Consulta el punto de entrega',
-             'texto': 'Comprueba el lugar acordado antes de retirar tu pedido.'},
-        ],
+        'orden': [s['clave'] for s in sorted(secciones.values(),key=lambda s:s['orden'])],
+        'secciones': secciones,
+        'anuncio': d['anuncio'] if d['mostrar_anuncio'] else None,
+        'correo_contacto': d['correo_contacto'],
+        'destacados': destacados,
+        'ofertas': ofertas[:d['cantidad']],
+        'recomendaciones': sorted([r for r in d['recomendaciones'] if r['visible']],key=lambda r:r['orden']),
         'estadisticas': {
             'publicaciones': len(publicaciones), 'emprendimientos': len(negocios),
             'lugares': len(lugares), 'categorias': len(categorias),
