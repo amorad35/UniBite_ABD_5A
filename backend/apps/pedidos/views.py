@@ -41,3 +41,28 @@ def vendedor(request):
 @permission_classes([IsAuthenticated, PuedeGestionarPedidos])
 def detalle_vendedor(request,id_pedido):
     return Response(detalle(consultar_pedido(request.user.usuario,id_pedido,True), True))
+
+
+@api_view(['POST'])
+@authentication_classes([TokenUniBite])
+@permission_classes([IsAuthenticated, PuedeComprar])
+def accion_comprador(request,id_pedido):
+    from .serializers import AccionComprador
+    from .services import realizar_accion
+    from .permissions import exigir_permiso
+    entrada = AccionComprador(data=request.data)
+    entrada.is_valid(raise_exception=True)
+    if entrada.validated_data['accion']=='cancelar':
+        exigir_permiso(request.user,'Comprador','CANCELAR_PEDIDO')
+    return Response(realizar_accion(request.user.usuario,id_pedido,entrada.validated_data))
+
+
+@api_view(['POST'])
+@authentication_classes([TokenUniBite])
+@permission_classes([IsAuthenticated, PuedeGestionarPedidos])
+def accion_vendedor(request,id_pedido):
+    from .serializers import AccionVendedor
+    from .services import realizar_accion
+    entrada = AccionVendedor(data=request.data)
+    entrada.is_valid(raise_exception=True)
+    return Response(realizar_accion(request.user.usuario,id_pedido,entrada.validated_data,True))

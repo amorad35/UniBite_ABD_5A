@@ -124,3 +124,68 @@ def crear_pedido(usuario, datos):
         return detalle(p)
     except DatabaseError as exc:
         error_bd(exc)
+
+
+def _pedido_bloqueado(usuario,id_pedido,vendedor):
+    p = consultar_pedido(usuario,id_pedido,vendedor)
+    Publicaciones.objects.select_for_update().get(pk=p.id_publicacion_id)
+    # Relee después de tomar los bloqueos, pues otro actor pudo resolver el pedido.
+    return pedidos_de(usuario,vendedor).select_for_update(of=('self',)).get(pk=p.pk)
+
+
+def _cantidades_json(datos):
+    import json
+    return json.dumps({str(i['id_detalle_publicacion']):i['cantidad'] for i in datos['cantidades']})
+
+
+def _hashes(p):
+    from .credenciales import hashes_generacion
+    with connection.cursor() as c:
+        c.execute('SELECT current_timestamp')
+        instante = c.fetchone()[0]
+    return hashes_generacion(p.pk,instante)
+
+
+@transaction.atomic
+def realizar_accion(usuario,id_pedido,datos,vendedor=False):
+    """Usa procedimientos ya instalados en Fase 1.
+    Las lecturas de estado y el cambio suceden bajo los mismos bloqueos.
+    """
+    try:
+        p = _pedido_bloqueado(usuario,id_pedido,vendedor)
+        accion = datos['accion']
+        actual = p.id_estado_pedido.nombre_estado_pedido
+        if accion == 'expirar':
+            with connection.cursor() as c:
+                c.execute('CALL unibite.sp_expirar_pedido(%s)',[p.pk])
+        elif vendedor and accion=='rechazar':
+            if actual != 'Pendiente' or timezone.now() >= p.id_publicacion.fecha_limite_resolucion_publicacion:
+                raise ValidationError('El pedido ya no puede rechazarse; revisa su estado y plazo.')
+            p.id_estado_pedido = estado('Rechazado')
+            p.save(update_fields=['id_estado_pedido'])
+        elif vendedor and accion=='confirmar':
+            with connection.cursor() as c:
+                c.execute('CALL unibite.sp_confirmar_pedido(%s,%s,%s,%s)',[p.pk,usuario.pk,*_hashes(p)])
+        elif vendedor and accion=='contrapropuesta':
+            with connection.cursor() as c:
+                c.execute('CALL unibite.sp_enviar_contrapropuesta(%s,%s,%s::jsonb,%s)',
+                          [p.pk,usuario.pk,_cantidades_json(datos),datos['observacion']])
+        elif vendedor and accion=='resolver_cancelacion':
+            with connection.cursor() as c:
+                c.execute('CALL unibite.sp_resolver_cancelacion(%s,%s,%s,%s)',
+                          [p.pk,usuario.pk,datos['aceptar'],datos['liberar']])
+        elif not vendedor and accion=='cancelar':
+            with connection.cursor() as c:
+                c.execute('CALL unibite.sp_solicitar_cancelacion(%s,%s)',[p.pk,usuario.pk])
+        elif not vendedor and accion in ('aceptar_contrapropuesta','rechazar_contrapropuesta'):
+            acepta = accion=='aceptar_contrapropuesta'
+            hashes = _hashes(p) if acepta else (None,None)
+            with connection.cursor() as c:
+                c.execute('CALL unibite.sp_responder_contrapropuesta(%s,%s,%s::jsonb,%s,%s,%s)',
+                    [p.pk,usuario.pk,_cantidades_json(datos) if acepta else None,*hashes,datos['observacion']])
+        else:
+            raise ValidationError('Acción no disponible.')
+        actor_historial(p,usuario)
+        return detalle(consultar_pedido(usuario,p.pk,vendedor),vendedor)
+    except DatabaseError as exc:
+        error_bd(exc)

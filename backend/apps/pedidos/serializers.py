@@ -27,3 +27,37 @@ class PedidoEntrada(serializers.Serializer):
 
 class FiltroPedidos(serializers.Serializer):
     pagina = serializers.IntegerField(min_value=1, max_value=100000, default=1)
+
+
+class AccionVendedor(serializers.Serializer):
+    accion = serializers.ChoiceField(choices=['confirmar','rechazar','contrapropuesta','resolver_cancelacion','expirar'])
+    cantidades = CantidadEntrada(many=True, allow_empty=False, max_length=50, required=False)
+    observacion = serializers.CharField(max_length=500, allow_blank=True, required=False, default='')
+    aceptar = serializers.BooleanField(required=False)
+    liberar = serializers.BooleanField(required=False, default=False)
+
+    def validate_cantidades(self, items):
+        return validar_cantidades(items)
+
+    def validate(self, datos):
+        if datos['accion']=='contrapropuesta' and 'cantidades' not in datos:
+            raise serializers.ValidationError('Selecciona las cantidades ofrecidas.')
+        if datos['accion']=='resolver_cancelacion' and 'aceptar' not in datos:
+            raise serializers.ValidationError('Indica si aceptas la cancelación.')
+        if datos.get('liberar') and datos.get('aceptar') is not True:
+            raise serializers.ValidationError('Solo puedes liberar unidades al aceptar la cancelación.')
+        return datos
+
+
+class AccionComprador(serializers.Serializer):
+    accion = serializers.ChoiceField(choices=['cancelar','aceptar_contrapropuesta','rechazar_contrapropuesta','expirar'])
+    cantidades = CantidadEntrada(many=True, allow_empty=False, max_length=50, required=False)
+    observacion = serializers.CharField(max_length=500, allow_blank=True, required=False, default='')
+
+    def validate_cantidades(self, items):
+        return validar_cantidades(items)
+
+    def validate(self, datos):
+        if datos['accion']=='aceptar_contrapropuesta' and 'cantidades' not in datos:
+            raise serializers.ValidationError('Indica las cantidades que aceptas.')
+        return datos
