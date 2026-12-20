@@ -1,7 +1,6 @@
-"""Preparación de credenciales para la fase de entrega.
-La BD guarda solo HMAC; no se exponen los valores en esta fase.
-La clave estable de Django permite reconstruir las credenciales en fase 5
-usando el instante UTC exacto de generación guardado por PostgreSQL.
+"""Credenciales de entrega: solo HMAC en PostgreSQL.
+La clave estable de Django y el instante UTC de generación permiten reconstruir
+la credencial exclusivamente para el comprador autorizado.
 """
 from datetime import timezone
 from django.utils.crypto import salted_hmac

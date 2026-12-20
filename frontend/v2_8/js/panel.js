@@ -4,6 +4,17 @@
 (async () => {
   const $ = (s, el = document) => el.querySelector(s);
   let vista = $('#vista');
+  const cabeceraPanel = $('#ub-head');
+  const ajustarCabecera = () => document.documentElement.style.setProperty('--cabecera-real', `${cabeceraPanel.getBoundingClientRect().height}px`);
+  if (window.ResizeObserver) new ResizeObserver(ajustarCabecera).observe(cabeceraPanel);
+  window.addEventListener('resize', ajustarCabecera);
+  ajustarCabecera();
+  const menuLateral = $('#lateral'), veloLateral = $('#velo-menu'), botonMenu = $('#hamburguesa');
+  const cerrarLateral = () => { menuLateral.classList.remove('abierto'); veloLateral.classList.remove('abierto'); botonMenu.setAttribute('aria-expanded', 'false'); };
+  const abrirLateral = () => { menuLateral.classList.add('abierto'); veloLateral.classList.add('abierto'); botonMenu.setAttribute('aria-expanded', 'true'); };
+  botonMenu.setAttribute('aria-expanded', 'false');
+  $('#cerrar-menu').addEventListener('click', cerrarLateral);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarLateral(); });
   const yo = await UB.sesionActual();
   if (!yo) {
     location.href = 'acceso.html?volver=panel.html';
@@ -13,8 +24,8 @@
     // Panel real limitado a las operaciones efectivamente integradas.
     const admin = modoCuenta(yo) === 'Administrador';
     $('#menu').innerHTML = admin ? `<div class="grupo-menu"><h4>Página principal</h4><a class="lateral-link activo" href="#/landing">🖼️ Configurar página principal</a></div>` : '';
-    $('#hamburguesa').onclick = () => $('#lateral').classList.add('abierto');
-    $('#velo-menu').onclick = () => $('#lateral').classList.remove('abierto');
+    $('#hamburguesa').onclick = abrirLateral;
+    $('#velo-menu').onclick = cerrarLateral;
     $('#migas').textContent = 'UniBite / Configuración';
     if (!admin) {
       const emp = modoCuenta(yo) === 'Emprendedor';
@@ -26,7 +37,7 @@
         await PedidosReal.panel(vista,false);
         return;
       }
-      $('#menu').innerHTML = '<div class="grupo-menu"><h4>Mi negocio</h4><a class="lateral-link activo" href="#/productos" data-real="productos">🥟 Mis productos</a><a class="lateral-link" href="#/publicaciones" data-real="publicaciones">📣 Publicaciones</a><a class="lateral-link" href="#/pedidos" data-real="pedidos">Pedidos recibidos</a></div>';
+      $('#menu').innerHTML = '<div class="grupo-menu"><h4>Mi negocio</h4><a class="lateral-link activo" href="#/productos" data-real="productos">🥟 Mis productos</a><a class="lateral-link" href="#/publicaciones" data-real="publicaciones">📣 Publicaciones</a><a class="lateral-link" href="#/pedidos" data-real="pedidos">Pedidos recibidos</a><a class="lateral-link" href="#/validar" data-real="validar">Validar entrega</a></div>';
       $('#migas').textContent = 'UniBite / Mis productos';
       const fotosCampos = `<section><label class="campo"><span>Foto principal</span><input type="file" name="imagen" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG o WEBP de hasta 3 MB.</small></label><label class="campo"><span>Fotos adicionales (hasta 3)</span><input type="file" name="fotos_adicionales" accept="image/jpeg,image/png,image/webp" multiple></label><p class="texto-suave">Las fotos pertenecen al producto y se muestran en todas sus publicaciones. Si subes una nueva principal, reemplazarás la galería activa.</p></section>`;
       const archivos = (f) => {
@@ -109,7 +120,7 @@
       const renderProductos = async () => {
         try {
           const d=await UB.api('/emprendedor/productos/');
-          if(location.hash==='#/publicaciones'||location.hash==='#/pedidos')return;
+          if(['#/publicaciones','#/pedidos','#/validar'].includes(location.hash))return;
           vista.innerHTML=`<div class="vista-cab"><div><h1>Mis productos</h1><p>${UB.esc(d.negocio)} · Crea una publicación a partir de tu catálogo.</p></div><button class="btn btn-accion" id="nuevo">+ Nuevo producto</button></div><div class="herramientas"><input type="search" class="control" placeholder="Buscar producto o categoría" id="buscar-carta"><div class="ub-tabs"></div></div><div class="rejilla" id="carta"></div>`;
           let filtro='Activos';
           const pintar=()=>{
@@ -128,7 +139,7 @@
             else if(b.dataset.a==='editar')editarProducto(p,d,renderProductos);
             else abrirPublicacion(p.id_producto,()=>{location.hash='#/publicaciones';});
           };
-        }catch(err){if(!['#/publicaciones','#/pedidos'].includes(location.hash))vista.innerHTML=`<div class="vacio">${UB.esc(err.message)}</div>`;}
+        }catch(err){if(!['#/publicaciones','#/pedidos','#/validar'].includes(location.hash))vista.innerHTML=`<div class="vacio">${UB.esc(err.message)}</div>`;}
       };
       const abrirPublicacion=async (preseleccion,recargar)=>{
         try {
@@ -257,13 +268,13 @@
         }catch(err){if(location.hash==='#/publicaciones')vista.innerHTML=`<div class="vacio">${UB.esc(err.message)}</div>`;}
       };
       const navegarReal=async()=>{
-        const ruta=location.hash==='#/pedidos'?'pedidos':location.hash==='#/publicaciones'?'publicaciones':'productos';
+        const ruta=location.hash==='#/validar'?'validar':location.hash==='#/pedidos'?'pedidos':location.hash==='#/publicaciones'?'publicaciones':'productos';
         vista.classList.remove('vista-pedidos-real');
         $('#menu').querySelectorAll('[data-real]').forEach(a=>a.classList.toggle('activo',a.dataset.real===ruta));
-        $('#migas').textContent='UniBite / '+(ruta==='productos'?'Mis productos':ruta==='pedidos'?'Pedidos recibidos':'Publicaciones');
-        $('#lateral').classList.remove('abierto');
+        $('#migas').textContent='UniBite / '+(ruta==='productos'?'Mis productos':ruta==='pedidos'?'Pedidos recibidos':ruta==='validar'?'Validar entrega':'Publicaciones');
+        cerrarLateral();
         vista.innerHTML='<div class="cargando">Cargando…</div>';
-        if(ruta==='pedidos')await PedidosReal.panel(vista,true);else if(ruta==='publicaciones')await renderPublicaciones();else await renderProductos();
+        if(ruta==='validar')EntregasReal.pantalla(vista);else if(ruta==='pedidos')await PedidosReal.panel(vista,true);else if(ruta==='publicaciones')await renderPublicaciones();else await renderProductos();
       };
       window.addEventListener('hashchange',navegarReal);
       await navegarReal();
@@ -379,14 +390,8 @@
 
   const lateral = $('#lateral'),
     veloMenu = $('#velo-menu');
-  const cerrarMenu = () => {
-    lateral.classList.remove('abierto');
-    veloMenu.classList.remove('abierto');
-  };
-  $('#hamburguesa').onclick = () => {
-    lateral.classList.add('abierto');
-    veloMenu.classList.add('abierto');
-  };
+  const cerrarMenu = cerrarLateral;
+  $('#hamburguesa').onclick = abrirLateral;
   veloMenu.onclick = cerrarMenu;
 
   /* ---------------- Componentes compartidos ---------------- */

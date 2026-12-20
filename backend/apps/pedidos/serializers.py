@@ -65,3 +65,34 @@ class AccionComprador(serializers.Serializer):
         if datos['accion']=='aceptar_contrapropuesta' and 'cantidades' not in datos:
             raise serializers.ValidationError('Indica las cantidades que aceptas.')
         return datos
+
+
+class PagoEntrada(serializers.Serializer):
+    id_modalidad_pago = serializers.IntegerField(min_value=1, max_value=MAX_ID)
+
+
+class ModalidadesEntrada(serializers.Serializer):
+    modalidades = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=MAX_ID),
+        allow_empty=True, max_length=2)
+
+    def validate_modalidades(self, valor):
+        if len(valor) != len(set(valor)):
+            raise serializers.ValidationError('No repitas modalidades.')
+        return valor
+
+
+class VerificacionEntrega(serializers.Serializer):
+    metodo = serializers.ChoiceField(choices=['manual','qr'])
+    codigo_pedido = serializers.RegexField(r'^UB-[A-Z0-9]{6}$', required=False, max_length=9)
+    pin = serializers.RegexField(r'^[0-9]{6}$', required=False, max_length=6, trim_whitespace=False)
+    qr = serializers.RegexField(r'^UNIBITE:UB-[A-Z0-9]{6}:[0-9a-f]{64}$', required=False, max_length=82, trim_whitespace=True)
+
+    def validate(self, datos):
+        if datos['metodo']=='manual':
+            if 'codigo_pedido' not in datos or 'pin' not in datos:
+                raise serializers.ValidationError('Ingresa el código de pedido y el PIN de 6 dígitos.')
+            return dict(metodo='manual', codigo_pedido=datos['codigo_pedido'], valor=datos['pin'])
+        if 'qr' not in datos:
+            raise serializers.ValidationError('Escanea o pega un QR de UniBite válido.')
+        _, codigo, token = datos['qr'].split(':')
+        return dict(metodo='qr', codigo_pedido=codigo, valor=token)
