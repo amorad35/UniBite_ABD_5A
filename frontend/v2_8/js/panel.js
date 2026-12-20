@@ -4,6 +4,17 @@
 (async () => {
   const $ = (s, el = document) => el.querySelector(s);
   let vista = $('#vista');
+  const cabeceraPanel = $('#ub-head');
+  const ajustarCabecera = () => document.documentElement.style.setProperty('--cabecera-real', `${cabeceraPanel.getBoundingClientRect().height}px`);
+  if (window.ResizeObserver) new ResizeObserver(ajustarCabecera).observe(cabeceraPanel);
+  window.addEventListener('resize', ajustarCabecera);
+  ajustarCabecera();
+  const menuLateral = $('#lateral'), veloLateral = $('#velo-menu'), botonMenu = $('#hamburguesa');
+  const cerrarLateral = () => { menuLateral.classList.remove('abierto'); veloLateral.classList.remove('abierto'); botonMenu.setAttribute('aria-expanded', 'false'); };
+  const abrirLateral = () => { menuLateral.classList.add('abierto'); veloLateral.classList.add('abierto'); botonMenu.setAttribute('aria-expanded', 'true'); };
+  botonMenu.setAttribute('aria-expanded', 'false');
+  $('#cerrar-menu').addEventListener('click', cerrarLateral);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarLateral(); });
   const yo = await UB.sesionActual();
   if (!yo) {
     location.href = 'acceso.html?volver=panel.html';
@@ -13,8 +24,8 @@
     // Panel real limitado a las operaciones efectivamente integradas.
     const admin = modoCuenta(yo) === 'Administrador';
     $('#menu').innerHTML = admin ? `<div class="grupo-menu"><h4>Página principal</h4><a class="lateral-link activo" href="#/landing">🖼️ Configurar página principal</a></div>` : '';
-    $('#hamburguesa').onclick = () => $('#lateral').classList.add('abierto');
-    $('#velo-menu').onclick = () => $('#lateral').classList.remove('abierto');
+    $('#hamburguesa').onclick = abrirLateral;
+    $('#velo-menu').onclick = cerrarLateral;
     $('#migas').textContent = 'UniBite / Configuración';
     if (!admin) {
       const emp = modoCuenta(yo) === 'Emprendedor';
@@ -261,7 +272,7 @@
         vista.classList.remove('vista-pedidos-real');
         $('#menu').querySelectorAll('[data-real]').forEach(a=>a.classList.toggle('activo',a.dataset.real===ruta));
         $('#migas').textContent='UniBite / '+(ruta==='productos'?'Mis productos':ruta==='pedidos'?'Pedidos recibidos':ruta==='validar'?'Validar entrega':'Publicaciones');
-        $('#lateral').classList.remove('abierto');
+        cerrarLateral();
         vista.innerHTML='<div class="cargando">Cargando…</div>';
         if(ruta==='validar')EntregasReal.pantalla(vista);else if(ruta==='pedidos')await PedidosReal.panel(vista,true);else if(ruta==='publicaciones')await renderPublicaciones();else await renderProductos();
       };
@@ -379,14 +390,8 @@
 
   const lateral = $('#lateral'),
     veloMenu = $('#velo-menu');
-  const cerrarMenu = () => {
-    lateral.classList.remove('abierto');
-    veloMenu.classList.remove('abierto');
-  };
-  $('#hamburguesa').onclick = () => {
-    lateral.classList.add('abierto');
-    veloMenu.classList.add('abierto');
-  };
+  const cerrarMenu = cerrarLateral;
+  $('#hamburguesa').onclick = abrirLateral;
   veloMenu.onclick = cerrarMenu;
 
   /* ---------------- Componentes compartidos ---------------- */

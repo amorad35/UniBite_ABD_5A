@@ -296,7 +296,41 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .estrellas { color: #b98a00; letter-spacing: .08em; white-space: nowrap; }
 .estrellas span { color: var(--linea); }
 
+/* Historial de pedidos como línea de tiempo, según el diseño V3.3. */
+.linea-tiempo { list-style: none; padding: 0; margin: .5rem 0 0; border-left: 3px solid var(--linea); }
+.linea-tiempo li { position: relative; padding: 0 0 .9rem 1.1rem; font-size: .88rem; }
+.linea-tiempo li::before { content: ""; position: absolute; left: -8px; top: 4px; width: 13px; height: 13px; border-radius: 50%; background: var(--bosque); border: 3px solid var(--papel); }
+
 /* Credenciales privadas y verificación de pedidos en catálogo y panel. */
+/* Resumen compacto y credencial del comprador. */
+.pedido-tabla { overflow-x: auto; }
+.pedidos-filtros { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1rem; }
+.vista-pedidos-real .filtro-estado-vendedor { display: none; }
+.vista-pedidos-real .filtros-abrir { display: none; }
+@media (max-width: 600px) {
+  .vista-pedidos-real .pedidos-filtros { display: none; }
+  .vista-pedidos-real .pedidos-filtros.desplegados { display: flex; }
+  .vista-pedidos-real .filtros-abrir { display: inline-flex; margin-bottom: .75rem; }
+  .vista-pedidos-real .vista-cab .herramientas { gap: .5rem; margin-bottom: 0; }
+  .vista-pedidos-real .vista-cab .herramientas .btn { font-size: .85rem; padding: .55rem .8rem; }
+  .vista-pedidos-real #buscar-pedidos { min-width: 0; flex: 1 1 160px; }
+}
+.pedidos-tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 340px)); gap: 1rem; }
+@media (max-width: 600px) { .pedidos-tarjetas { grid-template-columns: minmax(0, 1fr); } }
+.pedido-tarjeta { min-width: 0; background: var(--papel); border: 1px solid var(--linea); border-left: 4px solid var(--bosque); border-radius: 14px; padding: 1rem; box-shadow: var(--sombra); }
+.pedido-tarjeta-cab, .pedido-tarjeta-pie { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.pedido-tarjeta p { margin: .45rem 0; font-size: .9rem; overflow-wrap: anywhere; }
+.pedido-tarjeta-pie { margin-top: .9rem; }
+.pedido-tarjeta-pie strong { font-size: 1.2rem; }
+.pedido-tabla th:not(:first-child), .pedido-tabla td:not(:first-child) { text-align: right; white-space: nowrap; }
+.cajon .entrega-credencial { background: #edf5e9; border: 1px solid #d2e6cf; border-radius: 14px; padding: 1rem; }
+.entrega-credencial h3 { margin: 0; }
+.credencial-codigos { display: flex; flex-direction: column; align-items: center; gap: .75rem; width: 100%; }
+.credencial-codigos > div:first-child { display: grid; gap: .4rem; }
+.credencial-codigos .pin-real { display: block; background: white; border: 1px dashed #275b41; border-radius: 10px; padding: .5rem; }
+.credencial-codigos .qr-real { width: 260px; max-width: 100%; background: white; padding: .5rem; border-radius: 10px; }
+.cajon .entrega-credencial details { text-align: left; }
+
 .entrega-credencial { display: grid; gap: .65rem; justify-items: center; text-align: center; padding: 1rem 0; }
 .entrega-credencial details { width: 100%; }
 .entrega-credencial textarea { width: 100%; min-height: 4rem; resize: vertical; }

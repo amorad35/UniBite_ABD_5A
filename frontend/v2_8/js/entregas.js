@@ -69,9 +69,9 @@ const EntregasReal = (() => {
         const c=await UB.api(credRuta(d),{metodo});
         if(t!==turno||!contenido.isConnected||!el.classList.contains('abierto'))return;
         estado.textContent=c.bloqueado_hasta?'Bloqueado hasta '+UB.fecha(c.bloqueado_hasta)+'.':'Muestra el PIN o QR al vendedor solo al retirar el pedido.';
-        contenido.innerHTML=`<div class="entrega-credencial"><span>PIN de entrega</span><b class="pin-real">${E(c.pin)}</b><div class="qr-real" id="matriz-qr-real"></div><details><summary>Texto del QR (alternativa al lector)</summary><textarea readonly aria-label="Texto del QR">${E(c.qr)}</textarea></details><small>El código sigue disponible mientras el pedido esté confirmado, incluso después del plazo de retiro.</small></div>`;
+        contenido.innerHTML=`<div class="entrega-credencial"><h3>Tu código de entrega</h3><div class="credencial-codigos"><div><span>PIN de entrega</span><b class="pin-real">${E(c.pin)}</b></div><div class="qr-real" id="matriz-qr-real"></div></div><small>El código sigue disponible mientras el pedido esté confirmado, incluso después del plazo de retiro. El código no confirma el pago.</small><details><summary>Texto del QR (alternativa al lector)</summary><textarea readonly aria-label="Texto del QR">${E(c.qr)}</textarea></details></div>`;
         const qr=$('#matriz-qr-real',contenido);
-        try{if(window.UniQR?.svg)qr.innerHTML=window.UniQR.svg(c.qr,220);else qr.textContent='No se pudo dibujar el QR. Usa el PIN.';}catch{qr.textContent='No se pudo dibujar el QR. Usa el PIN.';}
+        try{if(window.UniQR?.svg)qr.innerHTML=window.UniQR.svg(c.qr,260);else qr.textContent='No se pudo dibujar el QR. Usa el PIN.';}catch{qr.textContent='No se pudo dibujar el QR. Usa el PIN.';}
         regenerar.disabled=!c.puede_regenerar;
         if(!c.puede_regenerar&&!c.bloqueado_hasta)estado.textContent+=' Regeneración disponible tras 60 segundos; vuelve a abrir el detalle para actualizar.';
       }catch(e){
