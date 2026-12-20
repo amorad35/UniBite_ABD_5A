@@ -61,3 +61,30 @@ class PruebasPublicacion(SimpleTestCase):
         self.assertEqual(permisos.call_args.kwargs['id_permiso__codigo_permiso'],'CREAR_PUBLICACION')
         permisos.return_value.exists.return_value=True
         self.assertTrue(PuedeCrearPublicacion().has_permission(req,None))
+
+    def test_horarios_consecutivos_iguales_o_invertidos(self):
+        campos = ('fecha_limite_solicitud_publicacion', 'fecha_limite_resolucion_publicacion',
+                  'fecha_entrega_publicacion', 'fecha_limite_retiro_publicacion')
+        base = self.entrada()
+        for a, b in zip(campos, campos[1:]):
+            with self.subTest(caso='iguales', campos=(a,b)):
+                datos = dict(base)
+                datos[b] = datos[a]
+                s = PublicacionEntrada(data=datos)
+                self.assertFalse(s.is_valid(), s.errors)
+            with self.subTest(caso='invertidos', campos=(a,b)):
+                datos = dict(base)
+                datos[b], datos[a] = datos[a], datos[b]
+                s = PublicacionEntrada(data=datos)
+                self.assertFalse(s.is_valid(), s.errors)
+
+    def test_horarios_en_dias_distintos(self):
+        inicio = timezone.now() + timedelta(days=1)
+        datos = self.entrada(
+            fecha_limite_solicitud_publicacion=inicio.isoformat(),
+            fecha_limite_resolucion_publicacion=(inicio+timedelta(days=1)).isoformat(),
+            fecha_entrega_publicacion=(inicio+timedelta(days=2)).isoformat(),
+            fecha_limite_retiro_publicacion=(inicio+timedelta(days=3)).isoformat(),
+        )
+        s = PublicacionEntrada(data=datos)
+        self.assertTrue(s.is_valid(), s.errors)

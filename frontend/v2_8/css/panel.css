@@ -146,3 +146,47 @@
 .vista-previa-barra code { color: var(--gris); margin-left: .6rem; }
 .vista-previa { width: 100%; height: 72vh; border: 0; display: block; background: #fff; }
 @media (max-width: 720px) { .fotos-incluidas { grid-template-columns: repeat(5, 1fr); } .grafico-barras { gap: .15rem; } .gb-valor { display: none; } }
+
+/* Contadores compartidos con el catálogo para pedidos y contrapropuestas. */
+.panel .cajon .cantidades .opcion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem; padding: .7rem 0; border-bottom: 1px dashed var(--linea); }
+.panel .cajon .cantidades .opcion b { display: block; }
+.panel .cajon .cantidades .contador { display: inline-flex; align-items: center; border: 1.5px solid var(--linea); border-radius: 999px; overflow: hidden; }
+.panel .cajon .cantidades .contador button { border: 0; background: var(--crema); width: 34px; height: 34px; font-size: 1.1rem; cursor: pointer; }
+.panel .cajon .cantidades .contador input { width: 48px; text-align: center; border: 0; font: inherit; font-weight: 700; background: var(--papel); }
+.panel .cajon-pie { flex-wrap: wrap; }
+.panel .compra-pie { margin-right: auto; }
+.panel .compra-pie b { display: block; }
+
+.variedad-resumen { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; padding:.65rem 0; border-bottom:1px solid var(--linea); }
+.variedad-resumen > span { flex:1; min-width:100px; overflow-wrap:anywhere; }
+
+.vista-pedidos-real { display:flex; flex-direction:column; flex:1; min-height:0; }
+.paginacion-pedidos { margin-top:auto; padding-top:1.25rem; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:.75rem; }
+.paginacion-pedidos[hidden] { display:none; }
+#buscar-pedidos { flex:1; min-width: min(100%, 220px); max-width:420px; }
+
+.dialogo-alimentos {
+  width: min(90vw, 480px);
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 16px;
+  background: var(--papel);
+  color: var(--tinta);
+  box-shadow: var(--sombra);
+}
+
+.dialogo-alimentos::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.dialogo-alimentos h2 {
+  margin: 0 0 0.75rem;
+}
+
+.acciones-alimentos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}

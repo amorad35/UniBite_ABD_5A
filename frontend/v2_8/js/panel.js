@@ -19,10 +19,14 @@
     if (!admin) {
       const emp = modoCuenta(yo) === 'Emprendedor';
       if (!emp) {
-        vista.innerHTML = '<div class="tarjeta"><h1>Acceso correcto</h1><p>El panel de este rol todavía no está integrado.</p><a class="btn btn-borde" href="index.html">Volver al inicio</a></div>';
+        document.body.classList.add('personal');
+        $('#menu').innerHTML = '<div class="grupo-menu"><h4>Comprador</h4><a href="#/mis-pedidos" class="lateral-link activo">Mis pedidos</a></div>';
+        if(location.hash!=='#/mis-pedidos')history.replaceState(null,'','#/mis-pedidos');
+        $('#migas').textContent='UniBite / Mis pedidos';
+        await PedidosReal.panel(vista,false);
         return;
       }
-      $('#menu').innerHTML = '<div class="grupo-menu"><h4>Mi negocio</h4><a class="lateral-link activo" href="#/productos" data-real="productos">🥟 Mis productos</a><a class="lateral-link" href="#/publicaciones" data-real="publicaciones">📣 Publicaciones</a></div>';
+      $('#menu').innerHTML = '<div class="grupo-menu"><h4>Mi negocio</h4><a class="lateral-link activo" href="#/productos" data-real="productos">🥟 Mis productos</a><a class="lateral-link" href="#/publicaciones" data-real="publicaciones">📣 Publicaciones</a><a class="lateral-link" href="#/pedidos" data-real="pedidos">Pedidos recibidos</a></div>';
       $('#migas').textContent = 'UniBite / Mis productos';
       const fotosCampos = `<section><label class="campo"><span>Foto principal</span><input type="file" name="imagen" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG o WEBP de hasta 3 MB.</small></label><label class="campo"><span>Fotos adicionales (hasta 3)</span><input type="file" name="fotos_adicionales" accept="image/jpeg,image/png,image/webp" multiple></label><p class="texto-suave">Las fotos pertenecen al producto y se muestran en todas sus publicaciones. Si subes una nueva principal, reemplazarás la galería activa.</p></section>`;
       const archivos = (f) => {
@@ -44,45 +48,68 @@
           titulo:p?'Editar producto':'Nuevo producto',
           textoBoton:p?'Guardar cambios':'Crear producto',
           campos:`<section><label class="campo"><span>Nombre</span><input name="nombre_producto" maxlength="100" value="${UB.esc(p?.nombre_producto||'')}" required></label>
-          <label class="campo"><span>Descripción e información alimentaria</span><textarea name="descripcion_producto" required maxlength="10000">${UB.esc(p?.descripcion_producto||'')}</textarea></label>
+          <label class="campo"><span>Descripción</span><textarea name="descripcion_producto" required maxlength="10000">${UB.esc(p?.descripcion_producto||'')}</textarea></label>
           <label class="campo"><span>Categoría</span><select name="id_categoria" required>${d.categorias.map(c=>`<option value="${c.id_categoria}" ${c.id_categoria===p?.id_categoria?'selected':''}>${UB.esc(c.nombre_categoria)}</option>`).join('')}</select></label>
           <label class="campo"><span>Precio base ($)</span><input name="precio_producto" type="number" step="0.01" min="0.01" max="99999999.99" value="${UB.esc(p?.precio_producto||'')}" required></label>
           ${p?`<label class="casilla"><input type="checkbox" name="estado_producto" ${p.estado_producto?'checked':''}> Producto activo</label>`:''}</section>
-          <section><h3>Variedades</h3><p class="texto-suave">Opcional. Si ya se publicó una variedad, su nombre se conserva: desactívala y crea otra si necesitas cambiarlo. Los precios de publicaciones anteriores no se actualizan.</p><div id="variantes-real"></div><button class="btn btn-borde" type="button" id="agregar-var">+ Agregar variedad</button></section>
+          <section><h3>Variedades</h3><p class="texto-suave">Opcional. Si ya se publicó una variedad, su nombre se conserva: desactívala y crea otra si necesitas cambiarlo. Los precios de publicaciones anteriores no se actualizan. Si dejas el precio vacío, se copiará el precio base al guardar.</p><div id="variantes-real"></div><div id="editor-var-real"></div><button class="btn btn-borde" type="button" id="agregar-var">+ Agregar variedad</button></section>
+          <section><label class="campo"><span>Se vende por</span><select name="presentacion_venta_producto">${['','unidad','porción','vaso','paquete'].map(x=>`<option value="${x}" ${x===(p?p.presentacion_venta_producto||'':'unidad')?'selected':''}>${x||'No especificado'}</option>`).join('')}</select></label>
+          <label class="campo"><span>Ingredientes</span><textarea name="ingredientes_producto" maxlength="2000">${UB.esc(p?.ingredientes_producto||'')}</textarea></label>
+          <label class="campo"><span>Alérgenos</span><textarea name="alergenos_producto" maxlength="2000">${UB.esc(p?.alergenos_producto||'')}</textarea></label>
+          <small>Detalla las diferencias entre variedades. Si no conoces los alérgenos, deja el campo sin especificar.</small>
+          <label class="campo"><span>Conservación</span><textarea name="conservacion_producto" maxlength="500">${UB.esc(p?.conservacion_producto||'')}</textarea></label></section>
           ${p?.imagen?`<div class="detalle-foto">${UB.foto(p.imagen,p.nombre_categoria,p.nombre_producto)}</div>`:''}
           ${fotosCampos}`,
           alGuardar:async f=>{
             const fd=archivos(f);
-            const variantes=[...f.querySelectorAll('[data-var-real]')].map(row=>{
-              const v={nombre_variante_producto:row.querySelector('[data-nombre]').value.trim(),descripcion_variante_producto:row.querySelector('[data-desc]').value.trim(),precio_variante_producto:row.querySelector('[data-precio]').value,estado_variante_producto:row.querySelector('[data-activa]').checked};
-              if(row.dataset.varReal)v.id_variante_producto=Number(row.dataset.varReal);
-              return v;
-            });
-            fd.set('variantes',JSON.stringify(variantes));
+            if(editando)throw Error('Guarda o cancela la variedad antes de continuar.');
+            const filas=variantes.map(v=>({...v,precio_variante_producto:v.precio_variante_producto||f.elements.precio_producto.value}));
+            fd.set('variantes',JSON.stringify(filas));
             if(p)fd.set('estado_producto',String(f.elements.estado_producto.checked));
             await UB.api(p?`/emprendedor/productos/${p.id_producto}/`:'/emprendedor/productos/',{metodo:p?'PATCH':'POST',formulario:fd});
             UB.aviso(p?'Cambios guardados.':'Producto registrado en PostgreSQL.');recargar();
           }
         });
-        const lista=$('#variantes-real',caja.f);
-        const agregar=(v={})=>{
-          if(lista.children.length>=50){UB.aviso('Máximo 50 variedades.','mal');return;}
-          const fila=document.createElement('div');fila.className='tarjeta';fila.dataset.varReal=v.id_variante_producto||'';
-          fila.innerHTML=`<label class="campo"><span>Nombre de la variedad</span><input data-nombre required maxlength="100" value="${UB.esc(v.nombre_variante_producto||'')}"></label>
+        const variantes=(p?.variantes||[]).map(v=>({...v}));
+        let editando=false;
+        const lista=$('#variantes-real',caja.f), editor=$('#editor-var-real',caja.f), agregar=$('#agregar-var',caja.f);
+        function pintar(){
+          lista.innerHTML=variantes.length?variantes.map((v,i)=>`<div class="variedad-resumen"><span><b>${UB.esc(v.nombre_variante_producto)}</b> ${v.estado_variante_producto?'':'<small>Inactiva</small>'}</span><b>${v.precio_variante_producto?UB.dinero(v.precio_variante_producto):'Precio base'}</b><button type="button" class="btn btn-fantasma btn-sm" data-editar="${i}" ${editando?'disabled':''}>Editar</button><button type="button" class="btn btn-fantasma btn-sm" data-quitar="${i}" ${editando?'disabled':''}>${v.id_variante_producto?(v.estado_variante_producto?'Desactivar':'Activar'):'Quitar'}</button></div>`).join(''):'<p class="texto-suave">Sin variedades: se vende a precio base.</p>';
+          lista.querySelectorAll('[data-editar]').forEach(b=>b.onclick=()=>abrir(Number(b.dataset.editar)));
+          lista.querySelectorAll('[data-quitar]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.quitar);if(variantes[i].id_variante_producto)variantes[i].estado_variante_producto=!variantes[i].estado_variante_producto;else variantes.splice(i,1);pintar();});
+          agregar.hidden=editando;
+          for(const id of ['#prev','#next']){const b=$(id,caja.el);if(b)b.disabled=editando;}
+        }
+        function cerrar(){editando=false;editor.replaceChildren();pintar();}
+        function abrir(i){
+          if(editando)return;
+          if(i===null&&variantes.length>=50){UB.aviso('Máximo 50 variedades.','mal');return;}
+          const v=i===null?{}:variantes[i];editando=true;pintar();
+          editor.innerHTML=`<div class="tarjeta"><h3>${i===null?'Nueva variedad':'Editar variedad'}</h3>
+            <label class="campo"><span>Nombre</span><input data-nombre required maxlength="100" value="${UB.esc(v.nombre_variante_producto||'')}"></label>
             <label class="campo"><span>Descripción (opcional)</span><textarea data-desc maxlength="250">${UB.esc(v.descripcion_variante_producto||'')}</textarea></label>
-            <label class="campo"><span>Precio ($)</span><input data-precio type="number" min="0.01" max="99999999.99" step="0.01" required value="${UB.esc(v.precio_variante_producto||'')}"></label>
-            <label class="casilla"><input data-activa type="checkbox" ${v.estado_variante_producto===false?'':'checked'}> Activa</label>
-            ${v.id_variante_producto?'':'<button class="btn btn-fantasma btn-sm" type="button" data-quitar>Quitar</button>'}`;
-          fila.querySelector('[data-quitar]')?.addEventListener('click',()=>fila.remove());lista.append(fila);
-        };
-        (p?.variantes||[]).forEach(agregar);
-        $('#agregar-var',caja.f).onclick=()=>agregar();
-        pasos(caja,[['Producto',0,1],['Variedades',1,2],['Fotos',2]]);
+            <label class="campo"><span>Precio propio ($)</span><input data-precio type="number" min="0.01" max="99999999.99" step="0.01" placeholder="Precio base" value="${UB.esc(v.precio_variante_producto||'')}"></label>
+            <label class="casilla"><input data-activa type="checkbox" ${v.estado_variante_producto===false?'':'checked'}> Variedad activa</label>
+            <button type="button" class="btn btn-fantasma" data-cancelar>Cancelar</button> <button type="button" class="btn btn-borde" data-guardar>${i===null?'Agregar':'Guardar variedad'}</button></div>`;
+          $('[data-cancelar]',editor).onclick=cerrar;
+          $('[data-guardar]',editor).onclick=()=>{
+            const n=$('[data-nombre]',editor), precio=$('[data-precio]',editor), nombre=n.value.trim();
+            if(!n.reportValidity()||!precio.reportValidity())return;
+            if(!nombre||variantes.some((x,j)=>j!==i&&x.nombre_variante_producto.toLowerCase()===nombre.toLowerCase())){UB.aviso('Escribe un nombre distinto para la variedad.','mal');return;}
+            const datos={...v,nombre_variante_producto:nombre,descripcion_variante_producto:$('[data-desc]',editor).value.trim(),precio_variante_producto:precio.value,estado_variante_producto:$('[data-activa]',editor).checked};
+            if(i===null)variantes.push(datos);else variantes[i]=datos;
+            cerrar();
+          };
+          $('[data-nombre]',editor).focus();
+        }
+        agregar.onclick=()=>abrir(null);
+        pasos(caja,[['Producto',0,1],['Variedades',1,2],['Alimentos',2,3],['Fotos',3]]);
+        pintar();
       }
       const renderProductos = async () => {
         try {
           const d=await UB.api('/emprendedor/productos/');
-          if(location.hash==='#/publicaciones')return;
+          if(location.hash==='#/publicaciones'||location.hash==='#/pedidos')return;
           vista.innerHTML=`<div class="vista-cab"><div><h1>Mis productos</h1><p>${UB.esc(d.negocio)} · Crea una publicación a partir de tu catálogo.</p></div><button class="btn btn-accion" id="nuevo">+ Nuevo producto</button></div><div class="herramientas"><input type="search" class="control" placeholder="Buscar producto o categoría" id="buscar-carta"><div class="ub-tabs"></div></div><div class="rejilla" id="carta"></div>`;
           let filtro='Activos';
           const pintar=()=>{
@@ -101,26 +128,121 @@
             else if(b.dataset.a==='editar')editarProducto(p,d,renderProductos);
             else abrirPublicacion(p.id_producto,()=>{location.hash='#/publicaciones';});
           };
-        }catch(err){if(location.hash!=='#/publicaciones')vista.innerHTML=`<div class="vacio">${UB.esc(err.message)}</div>`;}
+        }catch(err){if(!['#/publicaciones','#/pedidos'].includes(location.hash))vista.innerHTML=`<div class="vacio">${UB.esc(err.message)}</div>`;}
       };
       const abrirPublicacion=async (preseleccion,recargar)=>{
-        try{
+        try {
           const d=await UB.api('/emprendedor/publicaciones/');
           if(!d.productos.length){UB.aviso('Activa o crea un producto primero.','mal');return;}
-          const local=h=>{const x=new Date(Date.now()+h*3600000);return new Date(+x-x.getTimezoneOffset()*60000).toISOString().slice(0,16);};
           const opciones=(items,id,nombre)=>items.map(x=>`<option value="${x[id]}">${UB.esc(x[nombre])}</option>`).join('');
-          const caja=formularioCajon({titulo:'Nueva publicación',textoBoton:'Publicar',campos:`<label class="campo"><span>Producto</span><select name="id_producto" required>${d.productos.map(p=>`<option value="${p.id_producto}">${UB.esc(p.nombre_producto)} · ${UB.dinero(p.precio_producto)}</option>`).join('')}</select></label><label class="campo"><span>Título</span><input name="titulo_publicacion" maxlength="150" required></label><label class="campo"><span>Descripción (opcional)</span><textarea name="descripcion_publicacion" maxlength="10000"></textarea></label><div id="opciones-publicacion"></div><div class="fila-campos"><label class="campo"><span>Punto de entrega</span><select name="id_lugar_entrega" required>${opciones(d.lugares,'id_lugar_entrega','nombre_lugar_entrega')}</select><span id="detalle-lugar"></span></label><label class="campo"><span>Disponibilidad</span><select name="id_tipo_disponibilidad" required>${opciones(d.tipos_disponibilidad,'id_tipo_disponibilidad','nombre_tipo_disponibilidad')}</select></label></div><div class="fila-campos"><label class="campo"><span>Cantidad límite</span><input type="number" name="cantidad_limite_publicacion" min="1" max="2147483647" value="20" required></label><label class="casilla"><input type="checkbox" name="mostrar_disponibilidad_publicacion" checked> Mostrar unidades disponibles</label></div><label class="campo"><span>Indicaciones de entrega</span><input name="indicaciones_entrega_publicacion" maxlength="10000" placeholder="Ej.: junto a la puerta de la biblioteca"></label><div><p class="texto-suave">Horarios sugeridos</p><div class="ub-tabs"><button type="button" class="chip" data-turno="0">Próximas horas</button><button type="button" class="chip" data-turno="1">Mañana</button><button type="button" class="chip" data-turno="2">Pasado mañana</button></div></div><div class="fila-campos"><label class="campo"><span>Recibir solicitudes hasta</span><input type="datetime-local" name="fecha_limite_solicitud_publicacion" value="${local(24)}" required></label><label class="campo"><span>Responder hasta</span><input type="datetime-local" name="fecha_limite_resolucion_publicacion" value="${local(26)}" required></label></div><div class="fila-campos"><label class="campo"><span>Entrega</span><input type="datetime-local" name="fecha_entrega_publicacion" value="${local(28)}" required></label><label class="campo"><span>Retiro hasta</span><input type="datetime-local" name="fecha_limite_retiro_publicacion" value="${local(29)}" required></label></div>${fotosCampos}`,alGuardar:async f=>{const fd=archivos(f);for(const k of [...fd.keys()])if(k.startsWith('fecha_'))fd.set(k,new Date(fd.get(k)).toISOString());fd.set('mostrar_disponibilidad_publicacion',String(f.elements.mostrar_disponibilidad_publicacion.checked));const checks=[...f.querySelectorAll('[data-var-pub]')];if(checks.length){const ids=checks.filter(x=>x.checked).map(x=>Number(x.value));if(!ids.length)throw Error('Selecciona al menos una variedad.');fd.set('variantes',JSON.stringify(ids));}const r=await UB.api('/emprendedor/publicaciones/',{metodo:'POST',formulario:fd});UB.aviso(r.mensaje);recargar();}});
-          const {f}=caja;if(preseleccion)f.elements.id_producto.value=preseleccion;
-          const completar=()=>{const p=d.productos.find(x=>String(x.id_producto)===f.elements.id_producto.value);if(!p)return;f.elements.titulo_publicacion.value=p.nombre_producto;
+          const camposHorario=[
+            ['solicitud','Recibir solicitudes hasta'], ['resolucion','Responder hasta'],
+            ['entrega','Entrega'], ['retiro','Retiro hasta']
+          ];
+          const caja=formularioCajon({
+            titulo:'Nueva publicación', textoBoton:'Publicar',
+            campos:`<label class="campo"><span>Producto</span><select name="id_producto" required><option value="">Seleccionar producto</option>${d.productos.map(p=>`<option value="${p.id_producto}">${UB.esc(p.nombre_producto)} · ${UB.dinero(p.precio_producto)}</option>`).join('')}</select></label>
+              <label class="campo"><span>Título</span><input name="titulo_publicacion" maxlength="150" required></label>
+              <label class="campo"><span>Descripción (opcional)</span><textarea name="descripcion_publicacion" maxlength="10000"></textarea></label><div id="opciones-publicacion"></div>
+              <div class="fila-campos"><label class="campo"><span>Punto de entrega</span><select name="id_lugar_entrega" required><option value="">Seleccionar punto de entrega</option>${opciones(d.lugares,'id_lugar_entrega','nombre_lugar_entrega')}</select><span id="detalle-lugar"></span></label>
+              <label class="campo"><span>Disponibilidad</span><select name="id_tipo_disponibilidad" required><option value="">Seleccionar disponibilidad</option>${opciones(d.tipos_disponibilidad,'id_tipo_disponibilidad','nombre_tipo_disponibilidad')}</select></label></div>
+              <div class="fila-campos"><label class="campo"><span>Cantidad límite</span><input type="number" name="cantidad_limite_publicacion" min="1" max="2147483647" value="20" required></label><label class="casilla"><input type="checkbox" name="mostrar_disponibilidad_publicacion" checked> Mostrar unidades disponibles</label></div>
+              <label class="campo"><span>Indicaciones de entrega</span><input name="indicaciones_entrega_publicacion" maxlength="10000" placeholder="Ej.: junto a la puerta de la biblioteca"></label>
+              <div><p class="texto-suave">Horarios sugeridos</p><div class="ub-tabs"><button type="button" class="chip" data-turno="0">Próximas horas</button><button type="button" class="chip" data-turno="1">Mañana</button><button type="button" class="chip" data-turno="2">Pasado mañana</button></div></div>
+              <div>${camposHorario.map(([clave,titulo])=>`<div class="campo"><span>${titulo}</span><div class="fila-campos"><input type="date" name="fecha_${clave}" aria-label="Fecha: ${titulo}" required><div class="hora-entrada"><input type="text" name="hora_${clave}" aria-label="Hora: ${titulo}" placeholder="HH:MM" autocomplete="off" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" title="Escribe la hora en formato 24 horas, por ejemplo 14:30" required><button type="button" class="btn btn-borde hora-abrir" data-seleccionar-hora="${clave}" aria-label="Seleccionar hora: ${titulo}">Elegir hora</button></div></div></div>`).join('')}</div>`,
+            alGuardar:async f=>{
+              const fd=new FormData(f);
+              const nombres=['fecha_limite_solicitud_publicacion','fecha_limite_resolucion_publicacion','fecha_entrega_publicacion','fecha_limite_retiro_publicacion'];
+              camposHorario.forEach(([clave],i)=>{
+                const fecha=f.elements['fecha_'+clave].value,hora=f.elements['hora_'+clave].value;
+                const instante=new Date(fecha+'T'+hora+':00');
+                if(Number.isNaN(instante.getTime()))throw Error('Revisa las fechas y horas.');
+                fd.set(nombres[i],instante.toISOString());
+                fd.delete('fecha_'+clave);fd.delete('hora_'+clave);
+              });
+              fd.set('mostrar_disponibilidad_publicacion',String(f.elements.mostrar_disponibilidad_publicacion.checked));
+              const checks=[...f.querySelectorAll('[data-var-pub]')];
+              if(checks.length){const ids=checks.filter(x=>x.checked).map(x=>Number(x.value));if(!ids.length)throw Error('Selecciona al menos una variedad.');fd.set('variantes',JSON.stringify(ids));}
+              const r=await UB.api('/emprendedor/publicaciones/',{metodo:'POST',formulario:fd});UB.aviso(r.mensaje);recargar();
+            }
+          });
+          const {f}=caja;
+          if(preseleccion)f.elements.id_producto.value=String(preseleccion);
+          const completar=()=>{
+            const p=d.productos.find(x=>String(x.id_producto)===f.elements.id_producto.value);
+            if(!p){$('#opciones-publicacion',f).replaceChildren();return;}
+            f.elements.titulo_publicacion.value=p.nombre_producto;
             const activas=p.variantes.filter(v=>v.estado_variante_producto);
             $('#opciones-publicacion',f).innerHTML=activas.length?'<h3>Variedades de la oferta</h3>'+activas.map(v=>`<label class="casilla"><input type="checkbox" data-var-pub value="${v.id_variante_producto}" checked> ${UB.esc(v.nombre_variante_producto)} · ${UB.dinero(v.precio_variante_producto)}</label>`).join(''):`<p class="texto-suave">${p.variantes.length?'Este producto no tiene variedades activas.':'Precio base: '+UB.dinero(p.precio_producto)}</p>`;
           };
           const verLugar=()=>{const l=d.lugares.find(x=>String(x.id_lugar_entrega)===f.elements.id_lugar_entrega.value);$('#detalle-lugar',f).innerHTML=l?`<small>${UB.esc(l.descripcion_lugar_entrega||'')}</small>${l.ruta_imagen_lugar_entrega?`<div class="detalle-foto">${UB.foto(l.ruta_imagen_lugar_entrega,'',l.nombre_lugar_entrega)}</div>`:''}`:'';};
-          f.elements.id_lugar_entrega.onchange=verLugar;verLugar();
-          f.elements.id_producto.onchange=completar;completar();
-          f.querySelectorAll('[data-turno]').forEach(b=>b.onclick=()=>{const dia=Number(b.dataset.turno);[...f.querySelectorAll('input[type=datetime-local]')].forEach((inp,i)=>{const x=new Date();if(dia){x.setDate(x.getDate()+dia);x.setHours(10+i,0,0,0);}else x.setHours(x.getHours()+i+1,0,0,0);inp.value=new Date(+x-x.getTimezoneOffset()*60000).toISOString().slice(0,16);});});
-          pasos(caja,[['Producto',0,4],['Entrega y cupo',4,7],['Horarios',7,10],['Foto opcional',10]]);
-        }catch(err){UB.aviso(err.message,'mal');}
+          f.elements.id_lugar_entrega.onchange=verLugar;
+          f.elements.id_producto.onchange=completar;
+          completar();verLugar();
+          f.querySelectorAll('[data-seleccionar-hora]').forEach(b=>b.onclick=()=>{
+            const campo=f.elements['hora_'+b.dataset.seleccionarHora];
+            const actual=/^([01][0-9]|2[0-3]):([0-5][0-9])$/.exec(campo.value);
+            let hora=actual?actual[1]:null, minuto=actual?actual[2]:null;
+            const dialogo=document.createElement('dialog');
+            dialogo.className='selector-hora';
+            dialogo.setAttribute('aria-labelledby','selector-hora-titulo');
+            dialogo.innerHTML=`<h2 id="selector-hora-titulo">Seleccionar hora</h2>
+              <p>Formato de 24 horas</p>
+              <div class="selector-hora-columnas">
+                <div><b id="selector-etiqueta-horas">Hora</b><div class="selector-hora-lista" role="group" aria-labelledby="selector-etiqueta-horas" data-lista-hora></div></div>
+                <div><b id="selector-etiqueta-minutos">Minutos</b><div class="selector-hora-lista" role="group" aria-labelledby="selector-etiqueta-minutos" data-lista-minuto></div></div>
+              </div>
+              <p class="selector-hora-valor" aria-live="polite"></p>
+              <div class="selector-hora-acciones"><button type="button" class="btn btn-borde" data-cancelar-hora>Cancelar</button><button type="button" class="btn btn-accion" data-aceptar-hora disabled>Aceptar</button></div>`;
+            const listaHora=dialogo.querySelector('[data-lista-hora]');
+            const listaMinuto=dialogo.querySelector('[data-lista-minuto]');
+            const botonAceptar=dialogo.querySelector('[data-aceptar-hora]');
+            function actualizar(){
+              dialogo.querySelector('.selector-hora-valor').textContent='Selección: '+(hora??'--')+':'+(minuto??'--');
+              botonAceptar.disabled=hora===null||minuto===null;
+              dialogo.querySelectorAll('[data-hora]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.hora===hora)));
+              dialogo.querySelectorAll('[data-minuto]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.minuto===minuto)));
+            }
+            function llenar(lista,cantidad,tipo){
+              for(let i=0;i<cantidad;i++){
+                const valor=String(i).padStart(2,'0');
+                const opcion=document.createElement('button');
+                opcion.type='button';opcion.className='selector-hora-opcion';opcion.textContent=valor;
+                opcion.dataset[tipo]=valor;
+                opcion.setAttribute('aria-label',(tipo==='hora'?'Hora ':'Minutos ')+valor);
+                opcion.onclick=()=>{if(tipo==='hora')hora=valor;else minuto=valor;actualizar();};
+                lista.appendChild(opcion);
+              }
+            }
+            llenar(listaHora,24,'hora');llenar(listaMinuto,60,'minuto');actualizar();
+            dialogo.querySelector('[data-cancelar-hora]').onclick=()=>dialogo.close('cancelar');
+            botonAceptar.onclick=()=>dialogo.close('aceptar');
+            dialogo.addEventListener('close',()=>{
+              if(dialogo.returnValue==='aceptar'&&campo.isConnected){
+                campo.value=hora+':'+minuto;
+                campo.dispatchEvent(new Event('input',{bubbles:true}));
+                campo.dispatchEvent(new Event('change',{bubbles:true}));
+              }
+              dialogo.remove();
+              if(b.isConnected)b.focus();
+            },{once:true});
+            document.body.appendChild(dialogo);dialogo.showModal();
+            if(hora!==null)listaHora.querySelector('[data-hora="'+hora+'"]')?.scrollIntoView({block:'nearest'});
+            if(minuto!==null)listaMinuto.querySelector('[data-minuto="'+minuto+'"]')?.scrollIntoView({block:'nearest'});
+            dialogo.querySelector('[data-cancelar-hora]').focus();
+          });
+          f.querySelectorAll('[data-turno]').forEach(b=>b.onclick=()=>{
+            const dia=Number(b.dataset.turno);
+            camposHorario.forEach(([clave],i)=>{
+              const x=new Date();
+              if(dia){x.setDate(x.getDate()+dia);x.setHours(10+i,0,0,0);}else x.setHours(x.getHours()+i+1,0,0,0);
+              const local=new Date(+x-x.getTimezoneOffset()*60000).toISOString();
+              f.elements['fecha_'+clave].value=local.slice(0,10);
+              f.elements['hora_'+clave].value=local.slice(11,16);
+            });
+          });
+          pasos(caja,[['Producto',0,4],['Entrega y cupo',4,7],['Horarios',7,9]]);
+        } catch(err){UB.aviso(err.message,'mal');}
       };
       const renderPublicaciones=async()=>{
         try{
@@ -135,12 +257,13 @@
         }catch(err){if(location.hash==='#/publicaciones')vista.innerHTML=`<div class="vacio">${UB.esc(err.message)}</div>`;}
       };
       const navegarReal=async()=>{
-        const ruta=location.hash==='#/publicaciones'?'publicaciones':'productos';
+        const ruta=location.hash==='#/pedidos'?'pedidos':location.hash==='#/publicaciones'?'publicaciones':'productos';
+        vista.classList.remove('vista-pedidos-real');
         $('#menu').querySelectorAll('[data-real]').forEach(a=>a.classList.toggle('activo',a.dataset.real===ruta));
-        $('#migas').textContent='UniBite / '+(ruta==='productos'?'Mis productos':'Publicaciones');
+        $('#migas').textContent='UniBite / '+(ruta==='productos'?'Mis productos':ruta==='pedidos'?'Pedidos recibidos':'Publicaciones');
         $('#lateral').classList.remove('abierto');
         vista.innerHTML='<div class="cargando">Cargando…</div>';
-        if(ruta==='publicaciones')await renderPublicaciones();else await renderProductos();
+        if(ruta==='pedidos')await PedidosReal.panel(vista,true);else if(ruta==='publicaciones')await renderPublicaciones();else await renderProductos();
       };
       window.addEventListener('hashchange',navegarReal);
       await navegarReal();
@@ -825,6 +948,65 @@
         $('#f-error', f).textContent = 'Elige al menos una opción.';
         return;
       }
+
+      if (pasos[i].titulo === 'Alimentos') {
+        const campos = [
+          ['ingredientes_producto', 'ingredientes'],
+          ['alergenos_producto', 'alérgenos'],
+          ['conservacion_producto', 'conservación'],
+        ];
+        const faltantes = campos.filter(
+          ([nombre]) => !f.elements[nombre].value.trim()
+        );
+
+        if (faltantes.length) {
+          const dialogo = document.createElement('dialog');
+          dialogo.className = 'dialogo-alimentos';
+          dialogo.setAttribute('aria-labelledby', 'titulo-alimentos');
+
+          dialogo.innerHTML = `
+            <h2 id="titulo-alimentos">Información pendiente</h2>
+            <p id="mensaje-alimentos"></p>
+            <div class="acciones-alimentos">
+              <button type="button" class="btn btn-borde" data-completar>
+                Completar datos
+              </button>
+              <button type="button" class="btn btn-accion" data-continuar>
+                Continuar
+              </button>
+            </div>
+          `;
+
+          dialogo.querySelector('#mensaje-alimentos').textContent =
+            `No añadiste: ${faltantes.map(([, etiqueta]) => etiqueta).join(', ')}. ¿Deseas continuar?`;
+
+          dialogo.querySelector('[data-completar]').onclick = () => {
+            dialogo.close('completar');
+          };
+
+          dialogo.querySelector('[data-continuar]').onclick = () => {
+            dialogo.close('continuar');
+          };
+
+          dialogo.addEventListener('close', () => {
+            const continuar = dialogo.returnValue === 'continuar';
+            dialogo.remove();
+
+            if (continuar) {
+              i++;
+              pintar();
+            } else {
+              f.elements[faltantes[0][0]].focus();
+            }
+          }, { once: true });
+
+          document.body.appendChild(dialogo);
+          dialogo.showModal();
+          dialogo.querySelector('[data-completar]').focus();
+          return;
+        }
+      }
+
       i++;
       pintar();
     };

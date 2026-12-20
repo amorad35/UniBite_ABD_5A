@@ -16,6 +16,9 @@ def negocio_aprobado(usuario, bloquear=False):
     return negocio
 
 
+CAMPOS_ALIMENTOS = ('presentacion_venta_producto', 'ingredientes_producto', 'alergenos_producto', 'conservacion_producto')
+
+
 def datos_producto(p):
     imagenes = list(ImagenesProductos.objects.filter(id_producto=p, estado_imagen_producto=True).order_by('-principal_imagen_producto', 'orden_imagen_producto', 'pk').values_list('ruta_imagen_producto', flat=True))
     variantes = list(VariantesProducto.objects.filter(id_producto=p).order_by('pk').values(
@@ -23,7 +26,7 @@ def datos_producto(p):
         'precio_variante_producto', 'estado_variante_producto'))
     for v in variantes:
         v['precio_variante_producto'] = str(v['precio_variante_producto'])
-    return {'variantes': variantes, 'id_categoria': p.id_categoria_id, 'imagen': imagenes[0] if imagenes else None, 'imagenes': imagenes, 'id_producto': p.pk, 'nombre_producto': p.nombre_producto,
+    return {**{campo: getattr(p, campo) for campo in CAMPOS_ALIMENTOS}, 'variantes': variantes, 'id_categoria': p.id_categoria_id, 'imagen': imagenes[0] if imagenes else None, 'imagenes': imagenes, 'id_producto': p.pk, 'nombre_producto': p.nombre_producto,
             'descripcion_producto': p.descripcion_producto, 'precio_producto': str(p.precio_producto),
             'nombre_categoria': p.id_categoria.nombre_categoria, 'estado_producto': p.estado_producto}
 
@@ -45,7 +48,8 @@ def registrar_producto(usuario, datos):
     # El negocio se obtiene del token: no se permite asignarlo desde el navegador.
     producto = Productos.objects.create(id_negocio=negocio, id_categoria=categoria,
         nombre_producto=datos['nombre_producto'], descripcion_producto=datos['descripcion_producto'],
-        precio_producto=datos['precio_producto'], estado_producto=True)
+        precio_producto=datos['precio_producto'], estado_producto=True,
+        **{campo: datos[campo] for campo in CAMPOS_ALIMENTOS if campo in datos})
     if datos.get('variantes'):
         sincronizar_variantes(producto, datos['variantes'], nuevo=True)
     return datos_producto(producto)
