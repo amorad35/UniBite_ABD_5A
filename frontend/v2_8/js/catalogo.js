@@ -173,6 +173,7 @@
         <dt>Ingredientes</dt><dd>${UB.esc(p.ingredientes_producto || 'No especificados')}</dd>
         <dt>Alérgenos</dt><dd>${UB.esc(p.alergenos_producto || 'No especificados; consulta al vendedor')}</dd>
         <dt>Conservación</dt><dd>${UB.esc(p.conservacion_producto || 'No especificada')}</dd></dl></details>
+        <details class="mas"><summary>Reseñas (${p.calificaciones?.total||0}) ${p.calificaciones?.total?' · '+Number(p.calificaciones.promedio).toFixed(1)+'/5':''}</summary>${(p.resenas||[]).map(r=>`<p><b>${UB.esc(r.calificacion_resena_producto)}/5</b> · ${UB.esc(r.comentario_resena_producto||'')}</p>`).join('')||'<p>Sin reseñas todavía.</p>'}</details>
         <h3>Opciones y precios</h3><div class="cantidades">${opciones}</div><label class="campo"><span>Observaciones para la tienda (opcional)</span><textarea id="obs-real" maxlength="500">${UB.esc(recupera?prev.observacion||'':'')}</textarea></label><p class="error-campo" id="error-solicitud" role="alert"></p>
         <p>Pagos: ${p.modalidades_pago.map(m=>UB.esc(m.nombre_modalidad_pago)).join(', ') || 'Consultar'}</p>
         ${propia?'<p>No puedes solicitar tu propio producto.</p>':!autorizado?'<p>Cambia al modo Comprador para solicitar.</p>':''}`;

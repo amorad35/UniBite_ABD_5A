@@ -23,7 +23,6 @@
   if (!UB.sinServidor) {
     // Panel real limitado a las operaciones efectivamente integradas.
     const admin = modoCuenta(yo) === 'Administrador';
-    $('#menu').innerHTML = admin ? `<div class="grupo-menu"><h4>Página principal</h4><a class="lateral-link activo" href="#/landing">🖼️ Configurar página principal</a></div>` : '';
     $('#hamburguesa').onclick = abrirLateral;
     $('#velo-menu').onclick = cerrarLateral;
     $('#migas').textContent = 'UniBite / Configuración';
@@ -31,10 +30,17 @@
       const emp = modoCuenta(yo) === 'Emprendedor';
       if (!emp) {
         document.body.classList.add('personal');
-        $('#menu').innerHTML = '<div class="grupo-menu"><h4>Comprador</h4><a href="#/mis-pedidos" class="lateral-link activo">Mis pedidos</a></div>';
-        if(location.hash!=='#/mis-pedidos')history.replaceState(null,'','#/mis-pedidos');
-        $('#migas').textContent='UniBite / Mis pedidos';
-        await PedidosReal.panel(vista,false);
+        $('#menu').innerHTML='<div class="grupo-menu"><h4>Comprador</h4><a href="#/mis-pedidos" class="lateral-link">Mis pedidos</a><a href="#/emprender" class="lateral-link">Mi emprendimiento</a></div>';
+        const navegar=async()=>{
+          if(!['#/mis-pedidos','#/emprender'].includes(location.hash))history.replaceState(null,'','#/mis-pedidos');
+          const empr=location.hash==='#/emprender';
+          $('#menu').querySelectorAll('a').forEach(a=>a.classList.toggle('activo',a.hash===location.hash));
+          $('#migas').textContent='UniBite / '+(empr?'Mi emprendimiento':'Mis pedidos');
+          cerrarLateral();
+          vista.classList.remove('vista-pedidos-real');
+          if(empr)await AdminReal.emprender(vista);else await PedidosReal.panel(vista,false);
+        };
+        window.addEventListener('hashchange',navegar);await navegar();
         return;
       }
       $('#menu').innerHTML = '<div class="grupo-menu"><h4>Mi negocio</h4><a class="lateral-link activo" href="#/productos" data-real="productos">🥟 Mis productos</a><a class="lateral-link" href="#/publicaciones" data-real="publicaciones">📣 Publicaciones</a><a class="lateral-link" href="#/pedidos" data-real="pedidos">Pedidos recibidos</a><a class="lateral-link" href="#/validar" data-real="validar">Validar entrega</a></div>';
@@ -280,29 +286,17 @@
       await navegarReal();
       return;
     }
-    const render = async () => {
-      try {
-        const d = await UB.api('/admin/landing/');
-        vista.innerHTML = `<div class="vista-cab"><div><h1>Configurar página principal</h1><p>Los cambios se publican directamente en PostgreSQL. Borradores e imágenes editables quedan para otro avance.</p></div><a class="btn btn-borde" target="_blank" rel="noopener" href="index.html">Ver página pública</a></div>
-          <div class="tarjeta"><form id="landing-real">
-          <label class="campo"><span>Título principal</span><input name="titulo_principal" required maxlength="150" value="${UB.esc(d.titulo_principal)}"></label>
-          <label class="campo"><span>Subtítulo</span><input name="subtitulo_principal" maxlength="150" value="${UB.esc(d.subtitulo_principal)}"></label>
-          <label class="campo"><span>Descripción</span><textarea name="descripcion" required maxlength="10000">${UB.esc(d.descripcion)}</textarea></label>
-          <label class="campo"><span>Anuncio público</span><textarea name="anuncio" maxlength="10000">${UB.esc(d.anuncio)}</textarea></label>
-          <label class="casilla"><input type="checkbox" name="mostrar_anuncio" ${d.mostrar_anuncio?'checked':''}> Mostrar anuncio</label>
-          <label class="campo"><span>Correo de contacto</span><input type="email" name="correo_contacto" maxlength="254" value="${UB.esc(d.correo_contacto)}"></label>
-          <p class="texto-suave">Última actualización: ${UB.fecha(d.fecha_actualizacion)}</p>
-          <p id="landing-estado" role="status"></p><button class="btn btn-accion">Guardar y publicar</button></form></div>`;
-        $('#landing-real').onsubmit = async e => {
-          e.preventDefault(); const f=e.target; if(!f.reportValidity()) return;
-          const datos=Object.fromEntries(new FormData(f)); datos.mostrar_anuncio=f.elements.mostrar_anuncio.checked;
-          const b=f.querySelector('button'); b.disabled=true;
-          try { await UB.api('/admin/landing/',{metodo:'PUT',datos}); await render(); $('#landing-estado').textContent='Cambios guardados y publicados.'; }
-          catch(err) { $('#landing-estado').textContent=err.message; b.disabled=false; }
-        };
-      } catch(err) { vista.innerHTML=`<div class="vacio">${UB.esc(err.message)}</div>`; }
+    const rutasAdmin={landing:['Configurar Inicio',AdminReal.landing],solicitudes:['Solicitudes de negocio',AdminReal.solicitudes],lugares:['Puntos de entrega',AdminReal.lugares],'resenas-admin':['Moderación de reseñas',AdminReal.resenas],auditoria:['Auditoría',AdminReal.auditoria]};
+    $('#menu').innerHTML='<div class="grupo-menu"><h4>Administración</h4>'+Object.entries(rutasAdmin).map(([k,[t]])=>`<a class="lateral-link" href="#/${k}">${UB.esc(t)}</a>`).join('')+'</div>';
+    const navegar=async()=>{
+      let ruta=location.hash.slice(2);
+      if(!Object.hasOwn(rutasAdmin,ruta)){ruta='landing';history.replaceState(null,'','#/landing');}
+      $('#menu').querySelectorAll('a').forEach(a=>a.classList.toggle('activo',a.hash===location.hash));
+      $('#migas').textContent='UniBite / '+rutasAdmin[ruta][0];
+      cerrarLateral();
+      await rutasAdmin[ruta][1](vista);
     };
-    await render();
+    window.addEventListener('hashchange',navegar);await navegar();
     return;
   }
   const es = (rol) => yo.roles.includes(rol);

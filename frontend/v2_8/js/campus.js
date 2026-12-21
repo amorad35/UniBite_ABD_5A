@@ -134,7 +134,7 @@ const Campus = (() => {
       else if (!admin) nav.push(['tienda', u.negocio ? 'Mi solicitud' : 'Emprender', 'panel.html#/emprender']);
       if (admin) nav.push(['admin', 'Administración', 'panel.html#/admin']);
     }
-    if (u && !UB.sinServidor && modoCuenta(u) === 'Comprador') nav.push(['mis', 'Mis pedidos', 'panel.html#/mis-pedidos']);
+    if (u && !UB.sinServidor && modoCuenta(u) === 'Comprador') nav.push(['mis', 'Mis pedidos', 'panel.html#/mis-pedidos'],['tienda',u.negocio?'Mi solicitud':'Emprender','panel.html#/emprender']);
     if (u && !UB.sinServidor && modoCuenta(u) === 'Emprendedor') nav.push(['tienda', 'Emprendimiento', 'panel.html#/productos'], ['qr', 'Validar QR', 'panel.html#/validar']);
     if (u && !UB.sinServidor && modoCuenta(u) === 'Administrador') nav.push(['admin', 'Administración', 'panel.html#/landing']);
     const head = $('#ub-head');
@@ -213,7 +213,7 @@ const Campus = (() => {
       }
       $('#cerrar-sesion').onclick = UB.cerrarSesion;
       if (UB.sinServidor) $('#avisos').onclick = avisos;
-      else { $('#avisos')?.remove(); head.querySelector('a[title=Favoritos]')?.remove(); head.querySelector('a[href="panel.html#/perfil"]')?.remove(); }
+      else { head.querySelector('a[title=Favoritos]')?.remove(); head.querySelector('a[href="panel.html#/perfil"]')?.remove(); const modo=modoCuenta(u); $('#avisos').onclick=()=>avisosReales(modo); actualizarAvisos(modo); }
       if ($('#cambiar')) $('#cambiar').onclick = () => acceso();
       document.addEventListener('click', (e) => {
         if (!e.target.closest('.cuenta') || e.target.closest('.cuenta a,.cuenta button'))
@@ -230,7 +230,36 @@ const Campus = (() => {
   }
   function abrirPedido(id, venta = false) {
     sessionStorage.setItem('unibite.abrirPedido', String(id));
-    location.href = 'panel.html#/' + (venta ? 'pedidos' : 'mis-pedidos');
+    const ruta='#/'+(venta?'pedidos':'mis-pedidos');
+    if(location.pathname.endsWith('panel.html')&&location.hash===ruta)location.reload();
+    else location.href='panel.html'+ruta;
+  }
+  function contadorAvisos(d){
+    const b=$('#n-avisos');if(b){b.hidden=!d.no_leidas;b.textContent=d.no_leidas||'';}
+  }
+  async function actualizarAvisos(modo){
+    try{contadorAvisos(await UB.api('/auth/avisos/?modo='+encodeURIComponent(modo)));}catch(e){console.warn('No se pudo cargar el contador de avisos.');}
+  }
+  async function avisosReales(modo){
+    let d;
+    try{d=await UB.api('/auth/avisos/?modo='+encodeURIComponent(modo));}catch(e){UB.aviso(e.message,'mal');return;}
+    const caja=UB.cajon({titulo:'Notificaciones · '+modo,html:'<div id="avisos-real"></div>',pie:'<button type="button" class="btn btn-borde" id="leer-todos-real">Marcar todas como leídas</button>'});
+    const lista=caja.el.querySelector('#avisos-real');
+    function pintar(){
+      contadorAvisos(d);
+      lista.innerHTML=d.resultados.map(n=>`<article class="tarjeta"><b>${E(n.titulo)}</b>${n.leida?'':' · Nuevo'}<p>${E(n.mensaje)}</p><small>${UB.fecha(n.fecha)}</small><div class="herramientas">${n.leida?'':`<button class="btn btn-borde btn-sm" data-leer="${n.id}">Marcar leída</button>`}${n.id_pedido||n.id_solicitud?`<button class="btn btn-sm" data-ir="${n.id}">Ver</button>`:''}</div></article>`).join('')||'<p class="vacio">Sin avisos en este modo.</p>';
+      lista.querySelectorAll('[data-leer]').forEach(b=>b.onclick=()=>leer(Number(b.dataset.leer)));
+      lista.querySelectorAll('[data-ir]').forEach(b=>b.onclick=async()=>{
+        const n=d.resultados.find(x=>String(x.id)===b.dataset.ir);
+        try{d=await UB.api('/auth/avisos/',{metodo:'POST',datos:{modo,id:n.id}});contadorAvisos(d);}catch(e){UB.aviso(e.message,'mal');return;}
+        caja.cerrar();
+        if(n.id_pedido)abrirPedido(n.id_pedido,modo==='Emprendedor');
+        else location.href='panel.html#/'+(modo==='Administrador'?'solicitudes':'emprender');
+      });
+    }
+    async function leer(id){try{d=await UB.api('/auth/avisos/',{metodo:'POST',datos:{modo,id}});pintar();}catch(e){UB.aviso(e.message,'mal');}}
+    caja.el.querySelector('#leer-todos-real').onclick=()=>leer(null);
+    pintar();
   }
   async function avisos() {
     const items = await UB.api('/auth/avisos/');
