@@ -8,6 +8,8 @@
     lugar: url.get('lugar') || '',
     negocio: url.get('negocio') || '',
     carrera: url.get('carrera') || '',
+    facultad: UB.sinServidor?'':url.get('facultad') || '',
+    tam: 18,
     favoritos: url.get('favoritos') || '',
     orden: 'relevancia',
     pagina: 1,
@@ -86,8 +88,8 @@
     const actual = version;
     ocupado = true;
     observador?.disconnect();
-    const p = new URLSearchParams({ pagina: estado.pagina, orden: estado.orden, tam: 18 });
-    for (const k of ['q', 'categoria', 'lugar', 'negocio', 'carrera', 'favoritos'])
+    const p = new URLSearchParams({ pagina: estado.pagina, orden: estado.orden, tam: estado.tam });
+    for (const k of ['q', 'categoria', 'lugar', 'negocio', 'carrera', 'facultad', 'favoritos'])
       if (estado[k]) p.set(k, estado[k]);
     $('#pag').textContent = 'Cargando…';
     try {
@@ -102,7 +104,7 @@
       estado.pagina++;
       $('#pag').innerHTML = mas
         ? '<button class="btn btn-borde btn-sm">Cargar más</button>'
-        : d.total > 18
+        : d.total > estado.tam
           ? 'Ya viste todas las ofertas.'
           : '';
       if (mas) {
@@ -153,17 +155,45 @@
       return;
     }
     if (!UB.sinServidor) {
-      const opciones = p.opciones.map(o => `<li>${UB.esc(o.nombre)} · ${UB.dinero(o.precio)}</li>`).join('');
+      const propia=String(sesion?.negocio?.id_negocio)===String(p.id_negocio);
+      const autorizado=!sesion||modoCuenta(sesion)==='Comprador';
+      const puede=autorizado&&!propia;
+      let prev=null;
+      try{prev=JSON.parse(sessionStorage.getItem('unibite.seleccion.real')||'null');}catch{}
+      const recupera=prev&&String(prev.id)===String(id)&&puede;
+      const opciones=p.opciones.map(o=>PedidosReal.contador(o,recupera?Number(prev.cantidades.find(x=>String(x.id_detalle_publicacion)===String(o.id_detalle_publicacion))?.cantidad||0):0)).join('');
       const html = `<div class="resumen-plato"><div class="detalle-foto">${UB.foto(p.imagen,p.nombre_categoria,p.nombre_producto)}</div>
         <div><b>${UB.esc(p.nombre_negocio)}</b><p>${UB.esc(p.descripcion_publicacion || p.descripcion_producto)}</p></div></div>
-        <div class="lugar"><b>${UB.esc(p.nombre_lugar_entrega)} · ${UB.fecha(p.fecha_entrega_publicacion)}</b></div>
+        <div class="lugar"><b>${UB.esc(p.nombre_lugar_entrega)} · ${UB.fecha(p.fecha_entrega_publicacion)}</b><p>${UB.esc(p.descripcion_lugar_entrega||'')}</p><p>${UB.esc(p.indicaciones_entrega_publicacion||'')}</p>${p.ruta_imagen_lugar_entrega?`<div class="detalle-foto">${UB.foto(p.ruta_imagen_lugar_entrega,'',p.nombre_lugar_entrega)}</div>`:''}</div>
         <p>Solicitudes hasta ${UB.fecha(p.fecha_limite_solicitud_publicacion)}</p>
         <p>Disponibilidad: ${p.cantidad_disponible == null ? 'Consultar al vendedor' : UB.esc(p.cantidad_disponible)}</p>
         ${p.imagenes?.length > 1 ? `<details class="mas"><summary>Más fotos (${p.imagenes.length})</summary><div class="galeria-producto">${p.imagenes.map((img,i)=>UB.foto(img,p.nombre_categoria,'Foto '+(i+1))).join('')}</div></details>` : ''}
-        <h3>Opciones y precios</h3><ul>${opciones}</ul>
+        <details class="mas" open><summary>Información alimentaria</summary><dl class="datos-lista">
+        <dt>Presentación</dt><dd>${UB.esc(p.presentacion_venta_producto || 'No especificada')}</dd>
+        <dt>Ingredientes</dt><dd>${UB.esc(p.ingredientes_producto || 'No especificados')}</dd>
+        <dt>Alérgenos</dt><dd>${UB.esc(p.alergenos_producto || 'No especificados; consulta al vendedor')}</dd>
+        <dt>Conservación</dt><dd>${UB.esc(p.conservacion_producto || 'No especificada')}</dd></dl></details>
+        <details class="mas"><summary>Reseñas (${p.calificaciones?.total||0}) ${p.calificaciones?.total?' · '+Number(p.calificaciones.promedio).toFixed(1)+'/5':''}</summary>${(p.resenas||[]).map(r=>`<p><b>${UB.esc(r.calificacion_resena_producto)}/5</b> · ${UB.esc(r.comentario_resena_producto||'')}</p>`).join('')||'<p>Sin reseñas todavía.</p>'}</details>
+        <h3>Opciones y precios</h3><div class="cantidades">${opciones}</div><label class="campo"><span>Observaciones para la tienda (opcional)</span><textarea id="obs-real" maxlength="500">${UB.esc(recupera?prev.observacion||'':'')}</textarea></label><p class="error-campo" id="error-solicitud" role="alert"></p>
         <p>Pagos: ${p.modalidades_pago.map(m=>UB.esc(m.nombre_modalidad_pago)).join(', ') || 'Consultar'}</p>
-        <p class="texto-suave">Consulta conectada a PostgreSQL. Los pedidos, favoritos y reseñas aún no están integrados.</p>`;
-      UB.cajon({titulo:UB.esc(p.titulo_publicacion),html,pie:''});
+        ${propia?'<p>No puedes solicitar tu propio producto.</p>':!autorizado?'<p>Cambia al modo Comprador para solicitar.</p>':''}`;
+      const {el}=UB.cajon({titulo:UB.esc(p.titulo_publicacion),html,pie:puede?`<div class="compra-pie"><small>Total estimado</small><b id="total-real"></b></div><button class="btn btn-accion" id="enviar-real">${sesion?'Enviar solicitud':'Ingresar para pedir'}</button>`:''});
+      const boton=el.querySelector('#enviar-real');
+      let enviando=false;
+      const actualizar=()=>{const c=PedidosReal.calcular(el);const excede=p.nombre_tipo_disponibilidad==='Estricta'&&p.cantidad_disponible!=null&&c.unidades>p.cantidad_disponible;
+        if(boton){el.querySelector('#total-real').textContent=UB.dinero(c.total);boton.disabled=enviando||!c.valido||c.unidades<=0||excede;}
+      };
+      PedidosReal.conectarContadores(el,actualizar);
+      if(!puede)el.querySelectorAll('[data-cantidad],[data-mas],[data-menos],#obs-real').forEach(x=>x.disabled=true);
+      if(boton)boton.onclick=async()=>{
+        try{
+          const cantidades=PedidosReal.leer(el),observacion=el.querySelector('#obs-real').value;
+          if(!sesion){sessionStorage.setItem('unibite.seleccion.real',JSON.stringify({id,cantidades,observacion}));Campus.acceso('catalogo.html?ver='+encodeURIComponent(id));return;}
+          enviando=true;actualizar();
+          const d=await UB.api('/comprador/pedidos/',{metodo:'POST',datos:{id_publicacion:id,cantidades,observacion}});
+          sessionStorage.removeItem('unibite.seleccion.real');UB.aviso('Solicitud enviada.');PedidosReal.mostrar(d,false);
+        }catch(e){el.querySelector('#error-solicitud').textContent=e.message;enviando=false;actualizar();}
+      };
       return;
     }
     const opciones = p.opciones
@@ -303,10 +333,19 @@
     estado.pagina = 1;
     cargar();
   });
-  $('#f-carrera').innerHTML += (inicio.carreras || [])
-    .map((c) => `<option value="${c.id_carrera}">${UB.esc(c.nombre_carrera)}</option>`)
-    .join('');
-  $('#f-carrera').value = estado.carrera;
+  const facultades=inicio.facultades||[];
+  $('#f-facultad-grupo').hidden=facultades.length===0;
+  $('#f-facultad').innerHTML='<option value="">Todas las facultades</option>'+facultades.map(f=>`<option value="${f.id_facultad}">${UB.esc(f.nombre_facultad)}</option>`).join('');
+  if(!facultades.some(f=>String(f.id_facultad)===estado.facultad))estado.facultad='';
+  $('#f-facultad').value=estado.facultad;
+  function carreras(){
+    const lista=(inicio.carreras||[]).filter(c=>!estado.facultad||String(c.id_facultad)===estado.facultad);
+    if(!lista.some(c=>String(c.id_carrera)===estado.carrera))estado.carrera='';
+    $('#f-carrera').innerHTML='<option value="">Todas las carreras</option>'+lista.map(c=>`<option value="${c.id_carrera}">${UB.esc(c.nombre_carrera)}</option>`).join('');
+    $('#f-carrera').value=estado.carrera;
+  }
+  carreras();
+  $('#f-facultad').onchange=()=>{estado.facultad=$('#f-facultad').value;estado.carrera='';carreras();cargar();};
   $('#f-carrera').onchange = () => {
     estado.carrera = $('#f-carrera').value;
     estado.pagina = 1;
@@ -324,6 +363,8 @@
       lugar: '',
       negocio: '',
       carrera: '',
+      facultad: '',
+      tam: 18,
       favoritos: '',
       orden: 'relevancia',
       pagina: 1,
@@ -331,7 +372,8 @@
     $('#f-orden').value = 'relevancia';
     if (location.search) location.href = 'catalogo.html';
     $('#q').value = '';
-    $('#f-carrera').value = '';
+    $('#f-facultad').value = '';
+    carreras();
     pintarFiltros();
     cargar();
   };

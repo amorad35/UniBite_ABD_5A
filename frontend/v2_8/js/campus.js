@@ -1,4 +1,16 @@
 /* Cabecera común. El acceso rápido solo existe en la demostración local. */
+function modosCuenta(u) {
+  return u.roles.filter(r => ['Comprador', 'Administrador'].includes(r) ||
+    (r === 'Emprendedor' && u.negocio?.estado === 'Aprobado'));
+}
+
+function modoCuenta(u) {
+  if (!u) return '';
+  const modos = modosCuenta(u);
+  const guardado = localStorage.getItem('unibite.modo.' + u.id_usuario);
+  return modos.includes(guardado) ? guardado : modos[0] || '';
+}
+
 const Campus = (() => {
   const $ = (s) => document.querySelector(s),
     E = UB.esc;
@@ -58,6 +70,10 @@ const Campus = (() => {
     );
   }
   function acceso(continuar = '') {
+    if (!UB.sinServidor) {
+      location.href = 'acceso.html' + (continuar ? '?volver=' + encodeURIComponent(continuar) : '');
+      return;
+    }
     const { el } = UB.cajon({
       titulo: 'Ingresar a UniBite',
       html:
@@ -107,10 +123,9 @@ const Campus = (() => {
     const u = await UB.sesionActual(),
       emp = u?.roles.includes('Emprendedor') && u.negocio?.estado === 'Aprobado',
       admin = u?.roles.includes('Administrador');
-    const nav = [
-      ['inicio', 'Inicio', 'index.html'],
-      ['catalogo', 'Catálogo', 'catalogo.html'],
-    ];
+    const nav = [['inicio', 'Inicio', 'index.html']];
+    // El menú sigue el modo activo, no solo los roles disponibles de la cuenta.
+    if (!u || modoCuenta(u) !== 'Administrador') nav.push(['catalogo', 'Catálogo', 'catalogo.html']);
     if (u && UB.sinServidor) {
       nav.push(['mis', 'Mis pedidos', 'panel.html#/mis-pedidos']);
       if (emp)
@@ -118,10 +133,11 @@ const Campus = (() => {
       else if (!admin) nav.push(['tienda', u.negocio ? 'Mi solicitud' : 'Emprender', 'panel.html#/emprender']);
       if (admin) nav.push(['admin', 'Administración', 'panel.html#/admin']);
     }
-    if (u && !UB.sinServidor && emp && !admin) nav.push(['tienda', 'Mis productos', 'panel.html#/productos']);
-    if (u && !UB.sinServidor && admin) nav.push(['admin', 'Administración', 'panel.html#/landing']);
+    if (u && !UB.sinServidor && modoCuenta(u) === 'Comprador') nav.push(['mis', 'Mis pedidos', 'panel.html#/mis-pedidos'],['tienda',u.negocio?'Mi solicitud':'Emprender','panel.html#/emprender']);
+    if (u && !UB.sinServidor && modoCuenta(u) === 'Emprendedor') nav.push(['tienda', 'Emprendimiento', 'panel.html#/productos'], ['qr', 'Validar QR', 'panel.html#/validar']);
+    if (u && !UB.sinServidor && modoCuenta(u) === 'Administrador') nav.push(['admin', 'Administración', 'panel.html#/admin']);
     const head = $('#ub-head');
-    head.innerHTML = `<div class="ub-top"><a href="index.html" class="marca"><img src="assets/img/logo.svg" alt=""><b>Uni<i>Bite</i></b><small class="demo-version">Demo 2.8</small></a>
+    head.innerHTML = `<div class="ub-top"><a href="index.html" class="marca"><img src="assets/img/logo.svg" alt=""><b>Uni<i>Bite</i></b>${UB.sinServidor ? '<small class="demo-version">Demo 2.8</small>' : ''}</a>
   <nav aria-label="Principal">${nav.map(([id, t, url]) => `<a data-seccion="${id}" href="${url}">${t}</a>`).join('')}</nav>
   <div class="ub-controls">${
     u
@@ -130,9 +146,73 @@ const Campus = (() => {
       : '<button class="btn btn-sm" id="ingresar">Ingresar</button>'
   }</div></div>`;
     if (u) {
+      if (!UB.sinServidor) {
+        const cuenta = $('.cuenta');
+        const resumen = cuenta.querySelector('summary');
+        const etiqueta = resumen.querySelector('span');
+        const modoActivo = modoCuenta(u);
+        const modos = modosCuenta(u);
+        cuenta.classList.add('cuenta-real');
+        etiqueta.classList.add('cuenta-nombre');
+
+        const nombre = document.createElement('strong');
+        nombre.textContent = etiqueta.textContent;
+        const modoVisible = document.createElement('small');
+        modoVisible.textContent = modoActivo ? 'Modo ' + modoActivo.toLowerCase() : 'Sin modo asignado';
+        etiqueta.replaceChildren(nombre, modoVisible);
+
+        // Conservar el indicador de apertura separado del nombre.
+        const flecha = document.createElement('i');
+        flecha.setAttribute('aria-hidden', 'true');
+        flecha.textContent = '⌄';
+        resumen.replaceChildren(resumen.querySelector('b'), etiqueta, flecha);
+
+        // Si solo hay un modo autorizado, no se necesita un selector.
+        if (modos.length > 1) {
+          const titulo = document.createElement('small');
+          titulo.className = 'modo-etiqueta';
+          titulo.textContent = 'Modo de uso';
+          const grupo = document.createElement('div');
+          grupo.setAttribute('role', 'group');
+          grupo.setAttribute('aria-label', 'Modo activo');
+          const destinos = {
+            Comprador: 'catalogo.html',
+            Emprendedor: 'panel.html#/productos',
+            Administrador: 'panel.html#/admin',
+          };
+          for (const modo of modos) {
+            const boton = document.createElement('button');
+            boton.type = 'button';
+            boton.className = 'opcion-modo';
+            boton.setAttribute('aria-pressed', String(modo === modoActivo));
+            const circulo = document.createElement('span');
+            circulo.className = 'circulo-modo';
+            circulo.setAttribute('aria-hidden', 'true');
+            boton.append(circulo, document.createTextNode('Modo ' + modo.toLowerCase()));
+            boton.onclick = () => {
+              if (modo === modoActivo) return;
+              localStorage.setItem('unibite.modo.' + u.id_usuario, modo);
+              const destino = new URL(destinos[modo], location.href);
+              // Una navegación completa vuelve a montar el panel aunque solo cambie el hash.
+              if (destino.pathname === location.pathname && destino.hash) {
+                destino.searchParams.set('modoActivo', Date.now());
+              }
+              location.assign(destino.href);
+            };
+            grupo.appendChild(boton);
+          }
+          $('#cerrar-sesion').before(titulo, grupo);
+        }
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && cuenta.open) {
+            cuenta.open = false;
+            resumen.focus();
+          }
+        });
+      }
       $('#cerrar-sesion').onclick = UB.cerrarSesion;
       if (UB.sinServidor) $('#avisos').onclick = avisos;
-      else { $('#avisos')?.remove(); head.querySelector('a[title=Favoritos]')?.remove(); head.querySelector('a[href="panel.html#/perfil"]')?.remove(); }
+      else { head.querySelector('a[title=Favoritos]')?.remove(); head.querySelector('a[href="panel.html#/perfil"]')?.remove(); const modo=modoCuenta(u); $('#avisos').onclick=()=>avisosReales(modo); actualizarAvisos(modo); }
       if ($('#cambiar')) $('#cambiar').onclick = () => acceso();
       document.addEventListener('click', (e) => {
         if (!e.target.closest('.cuenta') || e.target.closest('.cuenta a,.cuenta button'))
@@ -149,7 +229,36 @@ const Campus = (() => {
   }
   function abrirPedido(id, venta = false) {
     sessionStorage.setItem('unibite.abrirPedido', String(id));
-    location.href = 'panel.html#/' + (venta ? 'pedidos' : 'mis-pedidos');
+    const ruta='#/'+(venta?'pedidos':'mis-pedidos');
+    if(location.pathname.endsWith('panel.html')&&location.hash===ruta)location.reload();
+    else location.href='panel.html'+ruta;
+  }
+  function contadorAvisos(d){
+    const b=$('#n-avisos');if(b){b.hidden=!d.no_leidas;b.textContent=d.no_leidas||'';}
+  }
+  async function actualizarAvisos(modo){
+    try{contadorAvisos(await UB.api('/auth/avisos/?modo='+encodeURIComponent(modo)));}catch(e){console.warn('No se pudo cargar el contador de avisos.');}
+  }
+  async function avisosReales(modo){
+    let d;
+    try{d=await UB.api('/auth/avisos/?modo='+encodeURIComponent(modo));}catch(e){UB.aviso(e.message,'mal');return;}
+    const caja=UB.cajon({titulo:'Notificaciones · '+modo,html:'<div id="avisos-real"></div>',pie:'<button type="button" class="btn btn-borde" id="leer-todos-real">Marcar todas como leídas</button>'});
+    const lista=caja.el.querySelector('#avisos-real');
+    function pintar(){
+      contadorAvisos(d);
+      lista.innerHTML=d.resultados.map(n=>`<article class="tarjeta"><b>${E(n.titulo)}</b>${n.leida?'':' · Nuevo'}<p>${E(n.mensaje)}</p><small>${UB.fecha(n.fecha)}</small><div class="herramientas">${n.leida?'':`<button class="btn btn-borde btn-sm" data-leer="${n.id}">Marcar leída</button>`}${n.id_pedido||n.id_solicitud?`<button class="btn btn-sm" data-ir="${n.id}">Ver</button>`:''}</div></article>`).join('')||'<p class="vacio">Sin avisos en este modo.</p>';
+      lista.querySelectorAll('[data-leer]').forEach(b=>b.onclick=()=>leer(Number(b.dataset.leer)));
+      lista.querySelectorAll('[data-ir]').forEach(b=>b.onclick=async()=>{
+        const n=d.resultados.find(x=>String(x.id)===b.dataset.ir);
+        try{d=await UB.api('/auth/avisos/',{metodo:'POST',datos:{modo,id:n.id}});contadorAvisos(d);}catch(e){UB.aviso(e.message,'mal');return;}
+        caja.cerrar();
+        if(n.id_pedido)abrirPedido(n.id_pedido,modo==='Emprendedor');
+        else location.href='panel.html#/'+(modo==='Administrador'?'solicitudes':'emprender');
+      });
+    }
+    async function leer(id){try{d=await UB.api('/auth/avisos/',{metodo:'POST',datos:{modo,id}});pintar();}catch(e){UB.aviso(e.message,'mal');}}
+    caja.el.querySelector('#leer-todos-real').onclick=()=>leer(null);
+    pintar();
   }
   async function avisos() {
     const items = await UB.api('/auth/avisos/');

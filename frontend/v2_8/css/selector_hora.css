@@ -1,0 +1,44 @@
+/* Selector de hora: listas de desplazamiento libre, sin ajuste por bloques. */
+.hora-entrada { display: flex; min-width: 0; gap: .4rem; align-items: stretch; }
+.hora-entrada input { min-width: 0; flex: 1; }
+.hora-abrir { white-space: nowrap; }
+.selector-hora { width: min(90vw, 420px); max-height: 90vh; overflow: auto; padding: 1.4rem; border: 0; border-radius: 16px; background: var(--papel); color: var(--tinta); box-shadow: var(--sombra); }
+.selector-hora::backdrop { background: rgba(0, 0, 0, .45); }
+.selector-hora h2 { margin: 0 0 .4rem; }
+.selector-hora-columnas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.selector-hora-lista { max-height: min(35vh, 240px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--linea); border-radius: 10px; margin-top: .4rem; }
+.selector-hora-opcion { display: block; width: 100%; border: 0; padding: .6rem; background: transparent; color: var(--tinta); font: inherit; cursor: pointer; text-align: center; }
+.selector-hora-opcion:hover, .selector-hora-opcion:focus-visible { background: var(--bosque-suave); }
+.selector-hora-opcion[aria-pressed="true"] { background: var(--bosque); color: #fff; font-weight: 700; }
+.selector-hora-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; }
+.selector-hora-valor { margin: 1rem 0; }
+
+/* Ventana más compacta, ubicada sobre el panel de publicación */
+.selector-hora {
+  position: fixed;
+  inset: 0 max(1rem, calc((min(535px, 100vw) - min(320px, calc(100vw - 2rem))) / 2)) 0 auto;
+margin: auto 0;
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1rem;
+}
+
+.selector-hora h2 {
+  font-size: 1.35rem;
+}
+
+.selector-hora-columnas {
+  grid-template-columns: repeat(2, minmax(0, 5.5rem));
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.selector-hora-lista {
+  max-height: min(45dvh, 320px);
+}
+
+.selector-hora-opcion {
+  min-height: 44px;
+  padding: 0.45rem;
+}

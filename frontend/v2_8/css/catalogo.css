@@ -22,3 +22,7 @@
 .total-linea { display: flex; justify-content: space-between; align-items: baseline; margin-top: 1rem; font-size: 1.05rem; }
 .total-linea .precio { font-size: 1.7rem; }
 @media (max-width: 860px) { .catalogo-cuerpo { grid-template-columns: 1fr; } .filtros { position: static; } }
+
+/* El detalle de pedido también se abre desde el catálogo, sin cambiar de página. */
+.catalogo .opcion { flex-wrap: wrap; }
+.cajon-pie:has([data-accion-pedido]) { flex-wrap: wrap; }

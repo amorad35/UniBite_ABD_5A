@@ -295,3 +295,78 @@ table.tabla { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .lista-simple li:last-child { border: 0; }
 .estrellas { color: #b98a00; letter-spacing: .08em; white-space: nowrap; }
 .estrellas span { color: var(--linea); }
+
+.confirmar-pago { position: fixed; inset: 0 max(1rem, calc((min(535px, 100vw) - min(320px, calc(100vw - 2rem))) / 2)) 0 auto; margin: auto 0; box-sizing: border-box; width: min(320px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; border: 1px solid var(--linea); border-radius: 16px; padding: 1rem; background: var(--papel); color: var(--tinta); box-shadow: 0 18px 50px rgba(0,0,0,.24); }
+.confirmar-pago::backdrop { background: rgba(0,0,0,.48); }
+.confirmar-pago h2 { margin: 0 0 .75rem; font-size: 1.35rem; }
+.confirmar-pago-acciones { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+
+/* Verificación de entrega: PIN, pedidos pendientes y resumen. */
+.entrega-columnas { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.entrega-pin { border: 0; padding: 0; margin: 0 0 1rem; min-width: 0; }
+.entrega-pin legend { font-weight: 600; margin-bottom: .5rem; }
+.entrega-pin-casillas { display: grid; grid-template-columns: repeat(6, minmax(0, 3rem)); gap: .45rem; }
+.entrega-pin-casillas input { width: 100%; min-width: 0; height: 3.2rem; text-align: center; border: 1.5px solid var(--linea); border-radius: 9px; font: 700 1.25rem var(--f-texto); background: var(--papel); color: var(--tinta); }
+.entrega-pin-casillas input:focus { border-color: var(--bosque); }
+.pendientes-cab { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.pendientes-cab h3 { margin: 0; }
+.pendientes-lista { padding: 0; margin: .5rem 0 0; list-style: none; }
+.pendientes-lista li { display: flex; align-items: center; justify-content: space-between; gap: .7rem; padding: .8rem 0; border-bottom: 1px dashed var(--linea); }
+.pendientes-lista li > div { min-width: 0; overflow-wrap: anywhere; }
+.pendientes-lista small { color: var(--gris); }
+.pendientes-paginacion { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.pendientes-paginacion[hidden] { display: none; }
+.verificado-aviso { background: #edf5e9; color: var(--bosque); border: 1px solid #70a781; border-radius: 10px; padding: .8rem; margin-bottom: 1rem; }
+.pago-resumen { border: 1px solid var(--linea); border-radius: 12px; padding: .9rem; margin-top: 1rem; }
+.pago-resumen h3 { margin-top: 0; }
+.pago-resumen .verificado-aviso { margin-bottom: 0; }
+@media (max-width: 780px) { .entrega-columnas { grid-template-columns: minmax(0, 1fr); } }
+
+/* Historial de pedidos como línea de tiempo, según el diseño V3.3. */
+.linea-tiempo { list-style: none; padding: 0; margin: .5rem 0 0; border-left: 3px solid var(--linea); }
+.linea-tiempo li { position: relative; padding: 0 0 .9rem 1.1rem; font-size: .88rem; }
+.linea-tiempo li::before { content: ""; position: absolute; left: -8px; top: 4px; width: 13px; height: 13px; border-radius: 50%; background: var(--bosque); border: 3px solid var(--papel); }
+
+/* Credenciales privadas y verificación de pedidos en catálogo y panel. */
+/* Resumen compacto y credencial del comprador. */
+.pedido-tabla { overflow-x: auto; }
+.pedidos-filtros { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1rem; }
+.vista-pedidos-real .filtro-estado-vendedor { display: none; }
+.vista-pedidos-real .filtros-abrir { display: none; }
+@media (max-width: 600px) {
+  .vista-pedidos-real .pedidos-filtros { display: none; }
+  .vista-pedidos-real .pedidos-filtros.desplegados { display: flex; }
+  .vista-pedidos-real .filtros-abrir { display: inline-flex; margin-bottom: .75rem; }
+  .vista-pedidos-real .vista-cab .herramientas { gap: .5rem; margin-bottom: 0; }
+  .vista-pedidos-real .vista-cab .herramientas .btn { font-size: .85rem; padding: .55rem .8rem; }
+  .vista-pedidos-real #buscar-pedidos { min-width: 0; flex: 1 1 160px; }
+}
+.pedidos-tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 340px)); gap: 1rem; }
+@media (max-width: 600px) { .pedidos-tarjetas { grid-template-columns: minmax(0, 1fr); } }
+.pedido-tarjeta { min-width: 0; background: var(--papel); border: 1px solid var(--linea); border-left: 4px solid var(--bosque); border-radius: 14px; padding: 1rem; box-shadow: var(--sombra); }
+.pedido-tarjeta-cab, .pedido-tarjeta-pie { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.pedido-tarjeta p { margin: .45rem 0; font-size: .9rem; overflow-wrap: anywhere; }
+.pedido-tarjeta-pie { margin-top: .9rem; }
+.pedido-tarjeta-pie strong { font-size: 1.2rem; }
+.pedido-tabla th:not(:first-child), .pedido-tabla td:not(:first-child) { text-align: right; white-space: nowrap; }
+.cajon .entrega-credencial { background: #edf5e9; border: 1px solid #d2e6cf; border-radius: 14px; padding: 1rem; }
+.entrega-credencial h3 { margin: 0; }
+.credencial-codigos { display: flex; flex-direction: column; align-items: center; gap: .75rem; width: 100%; }
+.credencial-codigos > div:first-child { display: grid; gap: .4rem; }
+.credencial-codigos .pin-real { display: block; background: white; border: 1px dashed #275b41; border-radius: 10px; padding: .5rem; }
+.credencial-codigos .qr-real { width: 260px; max-width: 100%; background: white; padding: .5rem; border-radius: 10px; }
+.cajon .entrega-credencial details { text-align: left; }
+
+.entrega-credencial { display: grid; gap: .65rem; justify-items: center; text-align: center; padding: 1rem 0; }
+.entrega-credencial details { width: 100%; }
+.entrega-credencial textarea { width: 100%; min-height: 4rem; resize: vertical; }
+.pin-real { font-size: 2rem; letter-spacing: .2em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.qr-real svg { display: block; max-width: 100%; height: auto; margin: 0 auto; border: 1px solid var(--linea); border-radius: 8px; }
+#visor-real { width: 100%; max-height: 300px; object-fit: contain; border-radius: 8px; background: #18241d; margin: .75rem 0; }
+#visor-real[hidden], [data-panel-real][hidden] { display: none !important; }
+
+/* Fase 6: foto única del punto de entrega y editor administrativo. */
+.lugares li img { width: 64px; height: 48px; object-fit: cover; border-radius: 6px; vertical-align: middle; margin-right: 8px; }
+#landing-editor details.tarjeta { margin-bottom: 12px; }
+#landing-editor details.tarjeta > summary { cursor: pointer; margin-bottom: 8px; }
+#recos-real > .tarjeta { margin-bottom: 12px; }

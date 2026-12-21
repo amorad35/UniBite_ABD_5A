@@ -21,13 +21,13 @@
 
       <!-- Inicio de sesión -->
       <form id="form-ingresar" novalidate>
-        <h1>¡Hola de nuevo!</h1>
-        <p class="texto-suave">Usa datos ficticios en esta demostración local.</p>
+        <h1>¡Hola de <em>nuevo!</em></h1>
+        <p class="texto-suave">Ingresa con tu correo verificado.</p>
         <label class="campo"><span>Correo</span><input type="email" name="correo" autocomplete="email" required></label>
         <label class="campo"><span>Contraseña</span>
           <span class="clave"><input type="password" name="contrasena" autocomplete="current-password" required>
           <button type="button" class="ver-clave" aria-label="Mostrar contraseña">👁</button></span></label>
-        <p class="error-campo" id="error-ingresar" role="alert"></p>
+        <button type="button" class="recuperar-link" id="abrir-recuperar">¿Olvidaste tu contraseña?</button><p class="error-campo" id="error-ingresar" role="alert"></p>
         <button class="btn btn-accion ancho">Ingresar</button>
       </form>
 
@@ -41,18 +41,43 @@
         </div>
         <div class="fila-campos">
           <label class="campo"><span>Soy</span><select name="id_tipo_persona" id="tipo-persona" required></select></label>
-          <label class="campo" id="campo-carrera"><span>Carrera</span><select name="id_carrera" id="carrera"></select></label>
+          <label class="campo" id="campo-facultad"><span>Facultad</span><select id="facultad" required></select></label></div><div class="fila-campos"><label class="campo" id="campo-carrera"><span>Carrera</span><select name="id_carrera" id="carrera"></select></label>
         </div>
-        <label class="campo"><span>Correo principal</span><input type="email" name="correo" required autocomplete="email"><small>En la demo verás el código de verificación en pantalla.</small></label>
+        <label class="campo"><span>Correo principal</span><input type="email" name="correo" required autocomplete="email"><small>Recibirás un código para activar tu cuenta.</small></label>
         <div class="fila-campos">
-          <label class="campo"><span>Contraseña</span><input type="password" name="contrasena" minlength="8" required autocomplete="new-password"><small>Mínimo 8 caracteres. Usa una contraseña ficticia para esta demo.</small></label>
-          <label class="campo"><span>Teléfono de contacto</span><input name="telefono" required type="tel" maxlength="20" autocomplete="tel"></label>
+          <label class="campo">
+            <span>Contraseña</span>
+            <span class="clave">
+              <input type="password" name="contrasena" minlength="8" required autocomplete="new-password">
+              <button type="button" class="ver-clave" aria-label="Mostrar contraseña">👁</button>
+            </span>
+            <small>Mínimo 8 caracteres.</small>
+          </label>
+
+          <label class="campo">
+            <span>Repetir contraseña</span>
+            <span class="clave">
+              <input type="password" name="repetir" required autocomplete="new-password">
+              <button type="button" class="ver-clave" aria-label="Mostrar contraseña">👁</button>
+            </span>
+          </label>
         </div>
-        <div id="legales"></div>
+        <label class="campo"><span>Teléfono de contacto (opcional)</span><input name="telefono" type="tel" maxlength="20" autocomplete="tel"></label><div id="legales"></div>
         <p class="error-campo" id="error-registro" role="alert"></p>
         <button class="btn btn-accion ancho">Crear cuenta</button>
       </form>
 
+      <form id="form-recuperar" hidden>
+        <h1>Recupera tu <em>cuenta</em></h1>
+        <p class="texto-suave">Usa el correo principal registrado para recuperar tu contraseña.</p>
+        <label class="campo"><span>Correo registrado</span><input name="correo" type="email" required autocomplete="email"></label>
+        <p id="info-recuperar" class="texto-suave" role="status"></p>
+        <div id="paso-codigo" hidden><label class="campo"><span>Código de 6 dígitos</span><input name="codigo" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><button type="button" class="recuperar-link" id="reenvio-rec">Solicitar otro código</button></div>
+        <div id="paso-clave" hidden><label class="campo"><span>Nueva contraseña</span><input type="password" name="nueva" autocomplete="new-password"></label><label class="campo"><span>Repetir contraseña</span><input type="password" name="repetir" autocomplete="new-password"></label></div>
+        <p class="error-campo" id="error-recuperar" role="alert"></p>
+        <button class="btn btn-accion ancho" id="accion-recuperar">Enviar código</button>
+        <button type="button" class="recuperar-link" id="volver-ingreso">← Volver a ingresar</button>
+      </form>
       <!-- Verificación de correo -->
       <form id="form-verificar" hidden novalidate>
         <h1>Revisa tu correo</h1>
@@ -64,15 +89,14 @@
         <button class="btn btn-accion ancho">Verificar</button>
         <div class="acciones-verificar">
           <button type="button" class="btn btn-fantasma btn-sm" id="reenviar">Reenviar código</button>
-          <a class="btn btn-fantasma btn-sm" href="panel.html">Hacerlo después</a>
+          <a class="btn btn-fantasma btn-sm" href="acceso.html">Volver al acceso</a>
         </div>
       </form>
     </div>
   </main>
   <div class="velo"></div>
   <div class="modal" id="modal-doc" role="dialog" aria-modal="true"></div>
-  <script src="js/demo-datos.js"></script>
-  <script src="js/demo-api.js"></script>
+
   <script src="js/api.js"></script>
   <script src="js/campus.js"></script>
   <script src="js/acceso.js"></script>
