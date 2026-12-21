@@ -123,10 +123,9 @@ const Campus = (() => {
     const u = await UB.sesionActual(),
       emp = u?.roles.includes('Emprendedor') && u.negocio?.estado === 'Aprobado',
       admin = u?.roles.includes('Administrador');
-    const nav = [
-      ['inicio', 'Inicio', 'index.html'],
-      ['catalogo', 'Catálogo', 'catalogo.html'],
-    ];
+    const nav = [['inicio', 'Inicio', 'index.html']];
+    // El menú sigue el modo activo, no solo los roles disponibles de la cuenta.
+    if (!u || modoCuenta(u) !== 'Administrador') nav.push(['catalogo', 'Catálogo', 'catalogo.html']);
     if (u && UB.sinServidor) {
       nav.push(['mis', 'Mis pedidos', 'panel.html#/mis-pedidos']);
       if (emp)
@@ -136,7 +135,7 @@ const Campus = (() => {
     }
     if (u && !UB.sinServidor && modoCuenta(u) === 'Comprador') nav.push(['mis', 'Mis pedidos', 'panel.html#/mis-pedidos'],['tienda',u.negocio?'Mi solicitud':'Emprender','panel.html#/emprender']);
     if (u && !UB.sinServidor && modoCuenta(u) === 'Emprendedor') nav.push(['tienda', 'Emprendimiento', 'panel.html#/productos'], ['qr', 'Validar QR', 'panel.html#/validar']);
-    if (u && !UB.sinServidor && modoCuenta(u) === 'Administrador') nav.push(['admin', 'Administración', 'panel.html#/landing']);
+    if (u && !UB.sinServidor && modoCuenta(u) === 'Administrador') nav.push(['admin', 'Administración', 'panel.html#/admin']);
     const head = $('#ub-head');
     head.innerHTML = `<div class="ub-top"><a href="index.html" class="marca"><img src="assets/img/logo.svg" alt=""><b>Uni<i>Bite</i></b>${UB.sinServidor ? '<small class="demo-version">Demo 2.8</small>' : ''}</a>
   <nav aria-label="Principal">${nav.map(([id, t, url]) => `<a data-seccion="${id}" href="${url}">${t}</a>`).join('')}</nav>
@@ -179,7 +178,7 @@ const Campus = (() => {
           const destinos = {
             Comprador: 'catalogo.html',
             Emprendedor: 'panel.html#/productos',
-            Administrador: 'panel.html#/landing',
+            Administrador: 'panel.html#/admin',
           };
           for (const modo of modos) {
             const boton = document.createElement('button');

@@ -2,6 +2,8 @@ from pathlib import Path
 from django.conf import settings
 from django.urls import include, path, re_path
 from django.views.static import serve
+from django.views.static import serve
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 FRONTEND_DIR = Path(__file__).resolve().parents[2] / 'frontend' / 'v2_8'
 
@@ -26,9 +28,14 @@ if settings.DEBUG:
                 {'document_root': FRONTEND_DIR.parents[1] / 'uploads' / 'lugares'}),
         path('', serve, {'document_root': FRONTEND_DIR, 'path': 'index.html'}),
         *[
-            path(page, serve, {'document_root': FRONTEND_DIR, 'path': page})
+            path(
+                page,
+                xframe_options_sameorigin(serve) if page == 'index.html' else serve,
+                {'document_root': FRONTEND_DIR, 'path': page},
+            )
             for page in ('index.html', 'acceso.html', 'catalogo.html', 'panel.html')
         ],
         re_path(r'^(?P<path>(?:css|js|assets)/.+)$', serve,
                 {'document_root': FRONTEND_DIR}),
     ]
+

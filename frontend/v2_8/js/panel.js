@@ -286,11 +286,12 @@
       await navegarReal();
       return;
     }
-    const rutasAdmin={landing:['Configurar Inicio',AdminReal.landing],solicitudes:['Solicitudes de negocio',AdminReal.solicitudes],lugares:['Puntos de entrega',AdminReal.lugares],'resenas-admin':['Moderación de reseñas',AdminReal.resenas],auditoria:['Auditoría',AdminReal.auditoria]};
-    $('#menu').innerHTML='<div class="grupo-menu"><h4>Administración</h4>'+Object.entries(rutasAdmin).map(([k,[t]])=>`<a class="lateral-link" href="#/${k}">${UB.esc(t)}</a>`).join('')+'</div>';
+    const rutasAdmin={admin:['Panel general',AdminReal.inicio],solicitudes:['Solicitudes de negocio',AdminReal.solicitudes],landing:['Configurar página principal',AdminReal.landing],lugares:['Puntos de entrega',AdminReal.lugares],'resenas-admin':['Moderación de reseñas',AdminReal.resenas],auditoria:['Auditoría',AdminReal.auditoria]};
+    const gruposAdmin=[['Resumen y solicitudes',['admin','solicitudes']],['Página principal',['landing']],['Gestión',['lugares','resenas-admin','auditoria']]];
+    $('#menu').innerHTML=gruposAdmin.map(([grupo,claves])=>`<div class="grupo-menu"><h4>${UB.esc(grupo)}</h4>${claves.map(k=>`<a class="lateral-link" href="#/${k}">${UB.esc(rutasAdmin[k][0])}</a>`).join('')}</div>`).join('');
     const navegar=async()=>{
       let ruta=location.hash.slice(2);
-      if(!Object.hasOwn(rutasAdmin,ruta)){ruta='landing';history.replaceState(null,'','#/landing');}
+      if(!Object.hasOwn(rutasAdmin,ruta)){ruta='admin';history.replaceState(null,'','#/admin');}
       $('#menu').querySelectorAll('a').forEach(a=>a.classList.toggle('activo',a.hash===location.hash));
       $('#migas').textContent='UniBite / '+rutasAdmin[ruta][0];
       cerrarLateral();
