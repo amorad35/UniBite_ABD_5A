@@ -49,6 +49,7 @@ const PedidosReal = (() => {
     else if(!vendedor&&estado==='Contrapropuesta pendiente')acciones.push(['aceptar_contrapropuesta','Elegir cantidades'],['rechazar_contrapropuesta','Rechazar propuesta']);
     if(!vendedor&&((pendientes&&!vencido)||estado==='Confirmado'))acciones.push(['cancelar',estado==='Confirmado'?'Solicitar cancelación':'Cancelar solicitud']);
     if(vendedor&&estado==='Cancelación solicitada')acciones.push(['aceptar_cancelacion','Aceptar cancelación'],['rechazar_cancelacion','Rechazar cancelación']);
+    if(!vendedor&&estado==='Entregado')acciones.push(['resena','Escribir o editar reseña']);
     if(!vendedor&&estado==='Confirmado')acciones.push(['ver_credencial','Ver PIN / QR']);
     if(vendedor&&!d.pagado&&['Confirmado','No retirado','Entregado'].includes(estado))acciones.push(['registrar_pago','Registrar pago']);
     if(vendedor&&estado==='Confirmado'){
@@ -77,6 +78,17 @@ const PedidosReal = (() => {
       const a=b.dataset.accionPedido;
       const volver=()=>mostrar(d,vendedor,alCambiar);
       const actualiza=nuevo=>{alCambiar();mostrar(nuevo,vendedor,alCambiar);};
+      if(a==='resena'){
+        try{
+          const ruta=base+d.id_pedido+'/resena/';
+          const r=(await UB.api(ruta)).resena;
+          const caja=UB.cajon({titulo:'Reseña del pedido',html:`<form><label class="campo"><span>Calificación</span><select name="calificacion">${[5,4,3,2,1].map(n=>`<option value="${n}" ${n===(r?.calificacion||5)?'selected':''}>${n}/5</option>`).join('')}</select></label><label class="campo"><span>Comentario</span><textarea name="comentario" maxlength="1000">${E(r?.comentario||'')}</textarea></label>${r?.visible===false?'<p>Esta reseña está moderada.</p>':'<button class="btn btn-accion" type="submit">Guardar reseña</button>'}</form>`,pie:'<button class="btn btn-borde" id="volver-resena">Volver</button>'});
+          caja.el.querySelector('#volver-resena').onclick=volver;
+          const f=caja.el.querySelector('form');
+          f.onsubmit=async e=>{e.preventDefault();if(r?.visible===false)return;const b=f.querySelector('button');b.disabled=true;try{await UB.api(ruta,{metodo:'PUT',datos:{calificacion:Number(f.elements.calificacion.value),comentario:f.elements.comentario.value}});UB.aviso('Reseña guardada.');volver();}catch(e){UB.aviso(e.message,'mal');b.disabled=false;}};
+        }catch(e){UB.aviso(e.message,'mal');}
+        return;
+      }
       if(a==='ver_credencial'){EntregasReal.comprador(d,volver);return;}
       if(a==='registrar_pago'){EntregasReal.pago(d,actualiza,volver);return;}
       if(a==='validar_entrega'){
@@ -158,7 +170,11 @@ const PedidosReal = (() => {
     if(configurar)configurar.onclick=()=>EntregasReal.configuracion(()=>{document.querySelector('.cajon [data-cerrar]')?.click();render();});
     $('#prev-pedidos').onclick=()=>{if(pagina>1){pagina--;render();}};
     $('#next-pedidos').onclick=()=>{pagina++;render();};
-    return render();
+    return render().then(()=>{
+      if(location.hash!==ruta||!raiz.isConnected)return;
+      const id=sessionStorage.getItem('unibite.abrirPedido');
+      if(id){sessionStorage.removeItem('unibite.abrirPedido');abrir(id,vendedor,render);}
+    });
   }
   return {contador,conectarContadores,leer,calcular,mostrar,panel};
 })();

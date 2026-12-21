@@ -13,8 +13,7 @@
   let d;
   try {
     d = await UB.api(
-      '/publico/landing/' +
-        (new URLSearchParams(location.search).get('vista') === 'previa' ? '?vista=previa' : ''),
+      new URLSearchParams(location.search).get('vista') === 'previa' ? (UB.sinServidor?'/publico/landing/?vista=previa':'/admin/landing/previa/') : '/publico/landing/',
     );
   } catch (e) {
     // Sin servidor (por ejemplo, index.html abierto con doble clic): se usa la copia de respaldo solo para ver el diseño.
@@ -139,7 +138,7 @@
     ) => `<section class="seccion" data-seccion="puntos_entrega"><div class="contenedor lugares-caja">
         <div>${s.etiqueta ? `<span class="etiqueta">${esc(s.etiqueta)}</span>` : ''}<h2>${esc(s.titulo)}</h2>
           ${s.subtitulo ? `<p class="texto-suave">${esc(s.subtitulo)}</p>` : ''}</div>
-        <ul class="lugares">${d.lugares.map((l) => `<li title="${esc(l.descripcion_lugar_entrega || '')}">${esc(l.nombre_lugar_entrega)}</li>`).join('')}</ul>
+        <ul class="lugares">${d.lugares.map((l) => `<li title="${esc(l.descripcion_lugar_entrega || '')}">${l.foto_lugar_entrega?UB.foto(l.foto_lugar_entrega,'',l.nombre_lugar_entrega):''}${esc(l.nombre_lugar_entrega)}</li>`).join('')}</ul>
       </div></section>`,
 
     emprende: (
@@ -196,6 +195,9 @@
     .map((k) => plantillas[k](S[k]))
     .join('');
 
+  if (!UB.sinServidor && new URLSearchParams(location.search).get('vista') === 'previa') {
+    const aviso=document.createElement('aside');aviso.className='contenedor';aviso.innerHTML='<p><b>Vista previa administrativa (sin publicar).</b> <a href="panel.html#/landing">Volver al editor</a></p>';document.querySelector('#contenido').prepend(aviso);
+  }
   if (d.anuncio) {
     const aviso = document.createElement('aside');
     aviso.className = 'contenedor';
@@ -208,13 +210,13 @@
   if (sesion) {
     const acceso = $('.pie a[href="acceso.html"]');
     if (acceso) {
-      acceso.href = 'panel.html#/perfil';
-      acceso.textContent = 'Mi perfil';
+      acceso.href = UB.sinServidor?'panel.html#/perfil':modoCuenta(sesion)==='Administrador'?'panel.html#/landing':modoCuenta(sesion)==='Emprendedor'?'panel.html#/productos':'panel.html#/mis-pedidos';
+      acceso.textContent = UB.sinServidor?'Mi perfil':'Mi cuenta';
     }
     const cta = $('#emprende a[href="acceso.html?modo=registro"]');
     if (cta) {
       const vendedor = sesion.negocio?.estado === 'Aprobado' && sesion.roles.includes('Emprendedor');
-      cta.href = 'panel.html#/' + (vendedor ? 'pedidos' : 'emprender');
+      cta.href = 'panel.html#/' + (UB.sinServidor?(vendedor?'pedidos':'emprender'):(modoCuenta(sesion)==='Administrador'?'landing':modoCuenta(sesion)==='Emprendedor'?'productos':'emprender'));
       cta.textContent = vendedor ? 'Ir a mi negocio' : sesion.negocio ? 'Mi solicitud' : 'Emprender';
     }
   }
