@@ -326,3 +326,46 @@ class PedidosTest(TestCase):
         self.assertEqual(ConfirmacionesEntrega.objects.get(id_pedido_id=d['id_pedido']).intentos_confirmacion_entrega,1)
         self.assertEqual(self.get(f'comprador/pedidos/{d["id_pedido"]}/',self.comprador).json()['estado'],'Confirmado')
         self.assertEqual(self.comprobar_entrega({'metodo':'qr','qr':cred['qr']},True).status_code,200)
+
+    def test_resena_solo_entregado_y_destacado(self):
+        d=self.confirmado()
+        ruta=f'/api/comprador/pedidos/{d["id_pedido"]}/resena/'
+        def reseñar(token,nota=5):
+            return self.client.put(ruta,{'calificacion':nota,'comentario':'Muy bueno'},content_type='application/json',HTTP_AUTHORIZATION=token)
+        self.assertEqual(reseñar(self.comprador).status_code,400)
+        self.assertEqual(reseñar(self.ajeno).status_code,404)
+        cred=self.leer_credencial(d).json()
+        self.assertEqual(self.registrar_pago(d).status_code,200)
+        self.assertEqual(self.comprobar_entrega({'metodo':'qr','qr':cred['qr']},True).status_code,200)
+        self.assertEqual(reseñar(self.comprador,6).status_code,400)
+        self.assertEqual(reseñar(self.comprador).status_code,200)
+        self.assertEqual(reseñar(self.comprador,4).status_code,200)
+        p=self.client.get(f'/api/publico/publicaciones/{self.pub}/').json()
+        self.assertEqual(p['calificaciones']['total'],1)
+        self.assertEqual(p['calificaciones']['promedio'],4)
+        l=self.client.get('/api/publico/landing/').json()
+        self.assertEqual(l['destacados'][0]['id_publicacion'],self.pub)
+
+    def test_avisos_modo_propietario(self):
+        d=self.crear()
+        r=self.get('auth/avisos/?modo=Emprendedor',self.vendedor)
+        self.assertEqual(r.status_code,200,r.content)
+        self.assertGreater(r.json()['no_leidas'],0)
+        item=r.json()['resultados'][0]
+        self.assertEqual(self.post('auth/avisos/',{'modo':'Comprador','id':item['id']},self.ajeno).status_code,404)
+        self.assertEqual(self.post('auth/avisos/',{'modo':'Emprendedor','id':item['id']},self.vendedor).status_code,200)
+        self.assertEqual(self.get('auth/avisos/?modo=Emprendedor',self.comprador).status_code,403)
+
+    def test_comando_expirar_libera_reserva_no_cierra_confirmado(self):
+        from django.core.management import call_command
+        d=self.confirmado()
+        otro=self.crear()
+        self.assertEqual(self.accion(otro,'contrapropuesta',True,cantidades=self.cantidades(4)).status_code,200)
+        pasado=timezone.now()-timedelta(hours=2)
+        Publicaciones.objects.filter(pk=self.pub).update(fecha_limite_solicitud_publicacion=pasado,
+            fecha_limite_resolucion_publicacion=pasado+timedelta(hours=1))
+        call_command('expirar_pedidos')
+        self.assertEqual(self.get(f'comprador/pedidos/{otro["id_pedido"]}/',self.comprador).json()['estado'],'Expirado')
+        self.assertEqual(self.get(f'comprador/pedidos/{d["id_pedido"]}/',self.comprador).json()['estado'],'Confirmado')
+        self.assertEqual(self.stock(),18)
+        call_command('expirar_pedidos')
